@@ -28,6 +28,12 @@ Users can:
 
 RepoSphere is ideal for demonstrating **full stack development workflow** with real deployment experience (Frontend + Backend + Database).
 
+## 📚 Architecture & Planning Docs
+
+The full specification, threat model, architecture diagrams, and phased implementation plan live in [`VCS-Backend/docs/`](https://github.com/DISHA7-debug/VCS-Backend/tree/main/docs).
+
+- **Node.js:** Pinned to `26.14.0` (see `.nvmrc` and `package.json` `engines`).
+
 ---
 
 ## ✨ Features (Frontend)

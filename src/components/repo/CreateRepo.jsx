@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../Navbar";
 import "./createRepo.css";
+import { API_URL } from "../../config";
 
 const CreateRepo = () => {
     const navigate = useNavigate();
@@ -20,7 +21,8 @@ const CreateRepo = () => {
         }
 
         const userID = localStorage.getItem("userId");
-        if (!userID) {
+        const token = localStorage.getItem("token");
+        if (!userID || !token) {
             alert("User not logged in!");
             navigate("/auth");
             return;
@@ -32,13 +34,15 @@ const CreateRepo = () => {
             const payload = {
                 name: repoName,
                 description,
-                visibility: visibility === "true", // ✅ boolean
-                owner: userID,
+                visibility: Boolean(visibility),
             };
 
-            const res = await fetch("https://vcs-backend-ynkn.onrender.com/repo/create", {
+            const res = await fetch(`${API_URL}/repo/create`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`,
+                },
                 body: JSON.stringify(payload),
             });
 

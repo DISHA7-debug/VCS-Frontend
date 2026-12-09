@@ -5,8 +5,7 @@ import "./profile.css";
 import Navbar from "../Navbar";
 import HeatMapProfile from "./HeatMap";
 import { useAuth } from "../../authContext";
-
-const API_URL = "https://vcs-backend-ynkn.onrender.com";
+import { API_URL } from "../../config";
 
 const Profile = () => {
   const navigate = useNavigate();

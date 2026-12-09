@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import Navbar from "../Navbar";
 import "./createRepo.css";
+import { API_URL } from "../../config";
 
 const RepoDetails = () => {
   const { id } = useParams();
@@ -10,9 +11,12 @@ const RepoDetails = () => {
   useEffect(() => {
     const fetchRepo = async () => {
       try {
-        const res = await fetch(`https://vcs-backend-ynkn.onrender.com/repo/${id}`);
+        const token = localStorage.getItem("token");
+        const res = await fetch(`${API_URL}/repo/${id}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
         const data = await res.json();
-        setRepo(data);
+        setRepo(Array.isArray(data) ? data[0] : data);
       } catch (err) {
         console.log(err);
       }

@@ -27,13 +27,16 @@ const Issue = () => {
       try {
         setLoading(true);
 
-        const repoRes = await fetch(`${API_URL}/repo/all`);
-        const repoData = await repoRes.json();
-        setRepos(repoData || []);
+        const token = localStorage.getItem("token");
+        const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
 
-        const issueRes = await fetch(`${API_URL}/issue/all`);
+        const repoRes = await fetch(`${API_URL}/repo/all`, { headers: authHeaders });
+        const repoData = await repoRes.json();
+        setRepos(Array.isArray(repoData) ? repoData : []);
+
+        const issueRes = await fetch(`${API_URL}/issue/all`, { headers: authHeaders });
         const issueData = await issueRes.json();
-        setIssues(issueData || []);
+        setIssues(Array.isArray(issueData) ? issueData : []);
       } catch (err) {
         console.log("Issues fetch error:", err);
       } finally {
@@ -47,6 +50,7 @@ const Issue = () => {
   // ✅ helper: normalize (backend field variations handle)
   const isCreatedByMe = (issue) => {
     const created =
+      issue?.author ||
       issue?.createdBy ||
       issue?.userID ||
       issue?.userId ||
@@ -109,6 +113,12 @@ const Issue = () => {
       return;
     }
 
+    const token = localStorage.getItem("token");
+    if (!token) {
+      alert("Please log in first!");
+      return;
+    }
+
     try {
       // ✅ Backend-friendly payload
       const body = {
@@ -116,19 +126,22 @@ const Issue = () => {
         title,
         description,
         status: "open",
-
-        // ✅ add creator + default assignee = me (so Assigned to me works)
-        createdBy: currentUserId,
-        assignee: currentUserId,
       };
 
       const res = await fetch(`${API_URL}/issue/create`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify(body),
       });
 
       const data = await res.json();
+      if (!res.ok) {
+        alert(data?.error || data?.message || "Issue create failed!");
+        return;
+      }
 
       // ✅ Add new issue in UI instantly
       setIssues((prev) => [data, ...prev]);

@@ -29,7 +29,10 @@ const Dashboard = () => {
       return;
     }
 
-    const res = await fetch(`${API_URL}/repo/user/${userID}`);
+    const token = localStorage.getItem("token");
+    const res = await fetch(`${API_URL}/repo/user/${userID}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
     const data = await res.json();
 
     console.log("✅ Repo API Response:", data);

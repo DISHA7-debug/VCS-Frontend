@@ -32,6 +32,7 @@ RepoSphere is ideal for demonstrating **full stack development workflow** with r
 
 The full specification, threat model, architecture diagrams, and phased implementation plan live in [`VCS-Backend/docs/`](https://github.com/DISHA7-debug/VCS-Backend/tree/main/docs).
 
+- **Local dev setup (API + web):** [`docs/dev-setup.md`](./docs/dev-setup.md)
 - **Node.js:** Pinned to `26.14.0` (see `.nvmrc` and `package.json` `engines`).
 
 ---

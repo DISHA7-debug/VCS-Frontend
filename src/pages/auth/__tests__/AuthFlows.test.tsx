@@ -20,7 +20,7 @@ describe("Auth pages security & routing", () => {
   });
 
   it("VerifyEmailPage reads token from URL, wipes query string via history.replaceState, and sends token in POST body only", async () => {
-    window.history.replaceState(null, "", "/verify-email?token=verify_tok_12345678");
+    window.history.replaceState(null, "", "/verify-email?token=test_verify_aaaaaa");
     const replaceSpy = vi.spyOn(window.history, "replaceState");
     const verifySpy = vi
       .spyOn(authApi, "verifyEmailWithApi")
@@ -29,7 +29,7 @@ describe("Auth pages security & routing", () => {
     render(
       <AppThemeProvider initialTheme="dark">
         <AuthProvider initialStatus="unauthenticated" skipInitialRestore>
-          <MemoryRouter initialEntries={["/verify-email?token=verify_tok_12345678"]}>
+          <MemoryRouter initialEntries={["/verify-email?token=test_verify_aaaaaa"]}>
             <Routes>
               <Route path="/verify-email" element={<VerifyEmailPage />} />
             </Routes>
@@ -43,7 +43,7 @@ describe("Auth pages security & routing", () => {
 
     await waitFor(() => {
       expect(verifySpy).toHaveBeenCalledTimes(1);
-      expect(verifySpy).toHaveBeenCalledWith("verify_tok_12345678");
+      expect(verifySpy).toHaveBeenCalledWith("test_verify_aaaaaa");
     });
 
     expect(

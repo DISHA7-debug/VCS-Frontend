@@ -73,6 +73,55 @@ export interface RepoCommitDto {
   committedAt?: string;
 }
 
+export interface RepoCommitTreeEntryDto {
+  path: string;
+  mode: "100644" | "100755";
+  blob: string;
+  size: number;
+}
+
+export interface RepoCommitDetailDto extends RepoCommitDto {
+  tree: RepoCommitTreeEntryDto[];
+}
+
+export interface CompareDiffLineDto {
+  type: "context" | "add" | "del";
+  line: string;
+}
+
+export interface CompareModifiedFileDto {
+  path: string;
+  oldBlob: string;
+  newBlob: string;
+  oldMode: string;
+  newMode: string;
+  oldSize: number;
+  newSize: number;
+  binary: boolean;
+  truncated: boolean;
+  additions: number;
+  deletions: number;
+  lines: CompareDiffLineDto[];
+}
+
+export interface CompareRefsDto {
+  baseCommit: {
+    hash: string;
+    treeHash: string;
+    message: string;
+    committedAt?: string;
+  };
+  headCommit: {
+    hash: string;
+    treeHash: string;
+    message: string;
+    committedAt?: string;
+  };
+  added: RepoCommitTreeEntryDto[];
+  removed: RepoCommitTreeEntryDto[];
+  modified: CompareModifiedFileDto[];
+}
+
 export interface TreeListingEntryDto {
   type: "tree" | "blob";
   name: string;
@@ -98,9 +147,9 @@ export interface BlobReadDto {
   blob: string;
   size: number;
   mode: "inline" | "presigned";
-  binary?: boolean;
+  binary?: boolean | null;
   content?: string;
-  downloadUrl?: string;
+  getUrl?: string;
   expiresInSeconds?: number;
 }
 

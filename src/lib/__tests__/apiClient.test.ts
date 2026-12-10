@@ -1,6 +1,6 @@
 import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from "axios";
 import { AxiosError, AxiosHeaders } from "axios";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearInMemoryAccessToken,
   createApiClient,
@@ -22,18 +22,29 @@ function makeResponse(
   };
 }
 
-function make401Error(config: InternalAxiosRequestConfig): AxiosError {
-  const response = makeResponse(config, 401, {
-    error: { code: "UNAUTHORIZED", message: "Expired access token" },
-  });
-  return new AxiosError("Unauthorized", "ERR_BAD_REQUEST", config, undefined, response);
+function makeHttpError(
+  config: InternalAxiosRequestConfig,
+  status: number,
+  code: string,
+  message: string
+): AxiosError {
+  const response = makeResponse(
+    { ...config, headers: new AxiosHeaders(config.headers) },
+    status,
+    { error: { code, message } }
+  );
+  return new AxiosError(message, "ERR_BAD_REQUEST", config, undefined, response);
 }
 
-describe("apiClient in-memory tokens & single-flight refresh interceptor", () => {
+describe("apiClient in-memory tokens, single-flight refresh, Web Locks, and REFRESH_RACE retry", () => {
   beforeEach(() => {
     clearInMemoryAccessToken();
     localStorage.clear();
     sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("never stores access tokens in localStorage/sessionStorage and injects Authorization via interceptor only", async () => {
@@ -43,7 +54,7 @@ describe("apiClient in-memory tokens & single-flight refresh interceptor", () =>
       return makeResponse(config, 200, { ok: true });
     };
 
-    setInMemoryAccessToken("mem_tok_1");
+    setInMemoryAccessToken("fake-test-token-one");
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
 
@@ -51,70 +62,123 @@ describe("apiClient in-memory tokens & single-flight refresh interceptor", () =>
     const res = await client.get("/api/v1/me");
 
     expect(res.data).toEqual({ ok: true });
-    expect(seenAuthHeader).toBe("Bearer mem_tok_1");
+    expect(seenAuthHeader).toBe("Bearer fake-test-token-one");
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
   });
 
-  it("coalesces concurrent 401 responses into a single /api/v1/auth/refresh call and retries all callers", async () => {
-    setInMemoryAccessToken("expired_tok");
+  it("coalesces concurrent 401 and direct refresh callers into a single /api/v1/auth/refresh call using navigator.locks when available", async () => {
+    setInMemoryAccessToken("fake-expired-token");
 
-    let refreshCount = 0;
-    const retriedAuthHeaders: string[] = [];
+    const lockCalls: string[] = [];
+    const originalLocks = navigator.locks;
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: {
+        request: async <T>(name: string, cb: () => Promise<T>): Promise<T> => {
+          lockCalls.push(name);
+          return cb();
+        },
+      },
+    });
+
+    try {
+      let refreshCount = 0;
+      const retriedAuthHeaders: string[] = [];
+
+      const adapter: AxiosAdapter = async (config) => {
+        if (config.url?.includes("/api/v1/auth/refresh")) {
+          refreshCount += 1;
+          await new Promise((r) => setTimeout(r, 15));
+          return makeResponse(config, 200, {
+            accessToken: "fake-rotated-token-two",
+          });
+        }
+
+        const authHeader = String(config.headers?.Authorization ?? "");
+        if (authHeader !== "Bearer fake-rotated-token-two") {
+          throw makeHttpError(config, 401, "UNAUTHORIZED", "Expired");
+        }
+
+        retriedAuthHeaders.push(authHeader);
+        return makeResponse(config, 200, { url: config.url, ok: true });
+      };
+
+      const { client, refreshAccessToken } = createApiClient({ adapter });
+
+      const [r1, r2, directTok] = await Promise.all([
+        client.get("/api/v1/me"),
+        client.get("/api/v1/repos"),
+        refreshAccessToken(),
+      ]);
+
+      expect(refreshCount).toBe(1);
+      expect(lockCalls).toEqual(["reposphere-auth-refresh"]);
+      expect(directTok).toBe("fake-rotated-token-two");
+      expect(getInMemoryAccessToken()).toBe("fake-rotated-token-two");
+      expect(retriedAuthHeaders).toEqual([
+        "Bearer fake-rotated-token-two",
+        "Bearer fake-rotated-token-two",
+      ]);
+      expect(r1.data.ok && r2.data.ok).toBe(true);
+    } finally {
+      Object.defineProperty(navigator, "locks", {
+        configurable: true,
+        value: originalLocks,
+      });
+    }
+  });
+
+  it("handles 409 REFRESH_RACE by waiting briefly and retrying /api/v1/auth/refresh once cleanly", async () => {
+    setInMemoryAccessToken("fake-stale-token");
+    let refreshAttempt = 0;
 
     const adapter: AxiosAdapter = async (config) => {
       if (config.url?.includes("/api/v1/auth/refresh")) {
-        refreshCount += 1;
-        await new Promise((r) => setTimeout(r, 15));
-        return makeResponse(config, 200, { accessToken: "rotated_tok_2" });
+        refreshAttempt += 1;
+        if (refreshAttempt === 1) {
+          throw makeHttpError(
+            config,
+            409,
+            "REFRESH_RACE",
+            "Rotated concurrently by another tab"
+          );
+        }
+        return makeResponse(config, 200, {
+          accessToken: "fake-recovered-token-after-race",
+        });
       }
 
-      const authHeader = String(config.headers?.Authorization ?? "");
-      if (authHeader !== "Bearer rotated_tok_2") {
-        throw make401Error(config);
+      if (
+        String(config.headers?.Authorization ?? "") !==
+        "Bearer fake-recovered-token-after-race"
+      ) {
+        throw makeHttpError(config, 401, "UNAUTHORIZED", "Expired");
       }
 
-      retriedAuthHeaders.push(authHeader);
-      return makeResponse(config, 200, { url: config.url, ok: true });
+      return makeResponse(config, 200, { recovered: true });
     };
 
-    const { client } = createApiClient({ adapter });
+    const { client } = createApiClient({
+      adapter,
+      raceRetryDelayMs: 10,
+    });
 
-    const [r1, r2, r3] = await Promise.all([
-      client.get("/api/v1/me"),
-      client.get("/api/v1/repos"),
-      client.get("/api/v1/users/alice/repos"),
-    ]);
-
-    expect(refreshCount).toBe(1);
-    expect(getInMemoryAccessToken()).toBe("rotated_tok_2");
-    expect(retriedAuthHeaders).toEqual([
-      "Bearer rotated_tok_2",
-      "Bearer rotated_tok_2",
-      "Bearer rotated_tok_2",
-    ]);
-    expect(r1.data.ok && r2.data.ok && r3.data.ok).toBe(true);
-    expect(localStorage.length).toBe(0);
-    expect(sessionStorage.length).toBe(0);
+    const res = await client.get("/api/v1/me");
+    expect(refreshAttempt).toBe(2);
+    expect(res.data).toEqual({ recovered: true });
+    expect(getInMemoryAccessToken()).toBe("fake-recovered-token-after-race");
   });
 
   it("clears memory token and notifies onAuthFailure when refresh returns 401", async () => {
-    setInMemoryAccessToken("stale_tok");
+    setInMemoryAccessToken("fake-stale-token");
     const onAuthFailure = vi.fn();
 
     const adapter: AxiosAdapter = async (config) => {
       if (config.url?.includes("/api/v1/auth/refresh")) {
-        throw new AxiosError(
-          "Refresh expired",
-          "ERR_BAD_REQUEST",
-          config,
-          undefined,
-          makeResponse({ ...config, headers: new AxiosHeaders(config.headers) }, 401, {
-            error: { code: "INVALID_REFRESH_TOKEN", message: "Expired" },
-          })
-        );
+        throw makeHttpError(config, 401, "INVALID_REFRESH_TOKEN", "Expired");
       }
-      throw make401Error(config);
+      throw makeHttpError(config, 401, "UNAUTHORIZED", "Expired");
     };
 
     const { client } = createApiClient({ adapter, onAuthFailure });

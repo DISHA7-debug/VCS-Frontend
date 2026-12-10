@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { clearInMemoryAccessToken, registerAuthFailureHandler } from "../lib/apiClient";
+import { broadcastAuthLogout, subscribeAuthLogout } from "../lib/authBroadcast";
 import {
   fetchCurrentUser,
   loginWithApi,
@@ -34,14 +35,26 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
     return skipInitialRestore ? "unauthenticated" : "loading";
   });
 
+  // Survives React StrictMode effect re-invocation so startup restore issues a single refresh request.
+  const restorePromiseRef = useRef<Promise<AuthUser | null> | null>(null);
+
   useEffect(() => {
-    registerAuthFailureHandler(() => {
+    const clearSessionLocally = () => {
       clearInMemoryAccessToken();
       setUser(null);
       setStatus("unauthenticated");
+    };
+
+    registerAuthFailureHandler(() => {
+      clearSessionLocally();
+      broadcastAuthLogout();
     });
+
+    const unsubscribeBroadcast = subscribeAuthLogout(clearSessionLocally);
+
     return () => {
       registerAuthFailureHandler(null);
+      unsubscribeBroadcast();
     };
   }, []);
 
@@ -51,7 +64,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
     }
 
     let cancelled = false;
-    void restoreAuthSession().then((restoredUser) => {
+    if (!restorePromiseRef.current) {
+      restorePromiseRef.current = restoreAuthSession();
+    }
+
+    void restorePromiseRef.current.then((restoredUser) => {
       if (cancelled) return;
       if (restoredUser) {
         setUser(restoredUser);

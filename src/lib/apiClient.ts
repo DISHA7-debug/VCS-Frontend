@@ -16,6 +16,11 @@ export interface ErrorEnvelope {
   message?: string;
 }
 
+export interface RefreshResponseBody<TUser = unknown> {
+  accessToken?: string;
+  user?: TUser;
+}
+
 export class ApiClientError extends Error {
   public readonly status: number;
   public readonly code: string;
@@ -106,9 +111,32 @@ const AUTH_NO_REFRESH_PATHS = [
   `${V1_API_PREFIX}/auth/reset-password`,
 ];
 
+const REFRESH_LOCK_NAME = "reposphere-auth-refresh";
+const DEFAULT_RACE_RETRY_DELAY_MS = 200;
+
 function shouldSkipRefresh(url: string | undefined): boolean {
   if (!url) return false;
   return AUTH_NO_REFRESH_PATHS.some((path) => url.includes(path));
+}
+
+function isRefreshRaceError(err: unknown): boolean {
+  if (axios.isAxiosError(err)) {
+    const status = err.response?.status;
+    const body = err.response?.data as ErrorEnvelope | undefined;
+    return status === 409 && body?.error?.code === "REFRESH_RACE";
+  }
+  return false;
+}
+
+async function withCrossTabRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  if (
+    typeof navigator !== "undefined" &&
+    navigator.locks &&
+    typeof navigator.locks.request === "function"
+  ) {
+    return navigator.locks.request(REFRESH_LOCK_NAME, () => fn());
+  }
+  return fn();
 }
 
 export interface CreateApiClientOptions {
@@ -117,10 +145,12 @@ export interface CreateApiClientOptions {
   getToken?: () => string | null;
   setToken?: (token: string | null) => void;
   adapter?: AxiosRequestConfig["adapter"];
+  raceRetryDelayMs?: number;
 }
 
 export interface ApiClientBundle {
   client: AxiosInstance;
+  refreshSession: <TUser = unknown>() => Promise<RefreshResponseBody<TUser> | null>;
   refreshAccessToken: () => Promise<string | null>;
 }
 
@@ -128,12 +158,15 @@ export interface ApiClientBundle {
  * Creates an Axios client with:
  * - `withCredentials: true` for the HttpOnly refresh cookie
  * - request interceptor attaching `Authorization: Bearer <token>` from memory
- * - response interceptor coordinating a single-flight `POST /api/v1/auth/refresh` on 401
+ * - response interceptor & bootstrap helper sharing one single-flight refresh flow
+ * - Web Locks (`navigator.locks.request`) cross-tab coordination with graceful fallback
+ * - one bounded retry on `409 REFRESH_RACE`
  */
 export function createApiClient(options: CreateApiClientOptions = {}): ApiClientBundle {
   const baseURL = options.baseURL ?? API_BASE_URL;
   const getToken = options.getToken ?? getInMemoryAccessToken;
   const setToken = options.setToken ?? setInMemoryAccessToken;
+  const raceRetryDelayMs = options.raceRetryDelayMs ?? DEFAULT_RACE_RETRY_DELAY_MS;
 
   const client = axios.create({
     baseURL,
@@ -144,7 +177,7 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
     },
   });
 
-  const refreshClient = axios.create({
+  const refreshHttpClient = axios.create({
     baseURL,
     withCredentials: true,
     adapter: options.adapter,
@@ -153,33 +186,62 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
     },
   });
 
-  let inFlightRefresh: Promise<string | null> | null = null;
+  let inFlightRefresh: Promise<RefreshResponseBody | null> | null = null;
 
-  const refreshAccessToken = (): Promise<string | null> => {
-    if (inFlightRefresh) {
-      return inFlightRefresh;
-    }
+  const postRefreshOnce = async (): Promise<RefreshResponseBody> => {
+    const res = await refreshHttpClient.post<RefreshResponseBody>(
+      `${V1_API_PREFIX}/auth/refresh`
+    );
+    return res.data ?? {};
+  };
 
-    inFlightRefresh = refreshClient
-      .post<{ accessToken?: string }>(`${V1_API_PREFIX}/auth/refresh`)
-      .then((res) => {
-        const nextToken = res.data?.accessToken ?? null;
-        if (!nextToken) {
-          setToken(null);
-          return null;
+  const executeRefresh = async (): Promise<RefreshResponseBody | null> => {
+    try {
+      let data: RefreshResponseBody;
+      try {
+        data = await postRefreshOnce();
+      } catch (err) {
+        if (!isRefreshRaceError(err)) {
+          throw err;
         }
-        setToken(nextToken);
-        return nextToken;
-      })
-      .catch(() => {
+        // Another tab/caller rotated the cookie moments ago: wait briefly and retry once with updated cookie.
+        await new Promise((resolve) => setTimeout(resolve, raceRetryDelayMs));
+        data = await postRefreshOnce();
+      }
+
+      const nextToken = data?.accessToken ?? null;
+      if (!nextToken) {
         setToken(null);
         return null;
-      })
-      .finally(() => {
-        inFlightRefresh = null;
-      });
+      }
+      setToken(nextToken);
+      return data;
+    } catch {
+      setToken(null);
+      return null;
+    }
+  };
 
-    return inFlightRefresh;
+  const refreshSession = <
+    TUser = unknown,
+  >(): Promise<RefreshResponseBody<TUser> | null> => {
+    if (inFlightRefresh) {
+      return inFlightRefresh as Promise<RefreshResponseBody<TUser> | null>;
+    }
+
+    const promise = withCrossTabRefreshLock(executeRefresh).finally(() => {
+      if (inFlightRefresh === promise) {
+        inFlightRefresh = null;
+      }
+    });
+
+    inFlightRefresh = promise;
+    return promise as Promise<RefreshResponseBody<TUser> | null>;
+  };
+
+  const refreshAccessToken = async (): Promise<string | null> => {
+    const data = await refreshSession();
+    return data?.accessToken ?? null;
   };
 
   client.interceptors.request.use((config) => {
@@ -228,7 +290,7 @@ export function createApiClient(options: CreateApiClientOptions = {}): ApiClient
     }
   );
 
-  return { client, refreshAccessToken };
+  return { client, refreshSession, refreshAccessToken };
 }
 
 let authFailureHandler: (() => void) | null = null;
@@ -244,4 +306,5 @@ const defaultBundle = createApiClient({
 });
 
 export const apiClient = defaultBundle.client;
+export const refreshSessionFromApi = defaultBundle.refreshSession;
 export const refreshAccessToken = defaultBundle.refreshAccessToken;

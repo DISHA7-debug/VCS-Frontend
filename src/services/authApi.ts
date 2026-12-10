@@ -1,9 +1,10 @@
 import {
   apiClient,
   clearInMemoryAccessToken,
-  refreshAccessToken,
+  refreshSessionFromApi,
   setInMemoryAccessToken,
 } from "../lib/apiClient";
+import { broadcastAuthLogout } from "../lib/authBroadcast";
 import { V1_API_PREFIX } from "../lib/env";
 
 export interface AuthUser {
@@ -87,9 +88,12 @@ export async function fetchCurrentUser(): Promise<AuthUser> {
 }
 
 export async function restoreAuthSession(): Promise<AuthUser | null> {
-  const token = await refreshAccessToken();
-  if (!token) {
+  const refreshed = await refreshSessionFromApi<AuthUser>();
+  if (!refreshed?.accessToken) {
     return null;
+  }
+  if (refreshed.user) {
+    return refreshed.user;
   }
   try {
     return await fetchCurrentUser();
@@ -104,6 +108,7 @@ export async function logoutFromApi(): Promise<void> {
     await apiClient.post(`${V1_API_PREFIX}/auth/logout`);
   } finally {
     clearInMemoryAccessToken();
+    broadcastAuthLogout();
   }
 }
 
@@ -112,6 +117,7 @@ export async function logoutAllFromApi(): Promise<void> {
     await apiClient.post(`${V1_API_PREFIX}/auth/logout-all`);
   } finally {
     clearInMemoryAccessToken();
+    broadcastAuthLogout();
   }
 }
 

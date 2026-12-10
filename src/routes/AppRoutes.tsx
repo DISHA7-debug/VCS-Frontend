@@ -1,12 +1,12 @@
 import React from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import Dashboard from "../components/dashboard/Dashboard";
 import Issue from "../components/issue/Issue";
 import Navbar from "../components/Navbar";
-import CreateRepo from "../components/repo/CreateRepo";
 import RepoDetails from "../components/repo/RepoDetails";
-import Profile from "../components/user/Profile";
 import { ProtectedRoute } from "../components/auth/ProtectedRoute";
+import CreateRepoPage from "../pages/CreateRepoPage";
+import DashboardPage from "../pages/DashboardPage";
+import ProfilePage from "../pages/ProfilePage";
 import { ForgotPasswordPage } from "../pages/auth/ForgotPasswordPage";
 import { LoginPage } from "../pages/auth/LoginPage";
 import { RegisterPage } from "../pages/auth/RegisterPage";
@@ -19,9 +19,9 @@ const ComingSoonPage: React.FC<{ title: string; subtitle: string }> = ({
 }) => (
   <>
     <Navbar />
-    <main style={{ maxWidth: 720, margin: "48px auto", padding: "0 16px" }}>
+    <main className="rs-page" style={{ maxWidth: 720 }}>
       <h1>{title}</h1>
-      <p style={{ color: "#94a3b8" }}>{subtitle}</p>
+      <p style={{ color: "var(--rs-text-muted)" }}>{subtitle}</p>
     </main>
   </>
 );
@@ -44,15 +44,15 @@ export const AppRoutes: React.FC = () => {
 
       {/* Protected static application routes */}
       <Route element={<ProtectedRoute />}>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/new" element={<CreateRepo />} />
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/new" element={<CreateRepoPage />} />
         <Route path="/create" element={<Navigate to="/new" replace />} />
         <Route
           path="/explore"
           element={
             <ComingSoonPage
               title="Explore"
-              subtitle="Public repository directory will arrive in the upcoming frontend PRs."
+              subtitle="Dedicated public explore filters are scheduled for upcoming frontend PRs."
             />
           }
         />
@@ -67,11 +67,11 @@ export const AppRoutes: React.FC = () => {
         />
         <Route path="/issues" element={<Issue />} />
         <Route path="/repo/:id" element={<RepoDetails />} />
-        <Route path="/profile" element={<Profile />} />
+        <Route path="/profile" element={<ProfilePage />} />
 
         {/* Dynamic user and repository routes (declared after static routes) */}
         <Route path="/:owner/:name" element={<RepoDetails />} />
-        <Route path="/:username" element={<Profile />} />
+        <Route path="/:username" element={<ProfilePage />} />
       </Route>
     </Routes>
   );

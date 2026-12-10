@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { clearInMemoryAccessToken, registerAuthFailureHandler } from "../lib/apiClient";
 import { broadcastAuthLogout, subscribeAuthLogout } from "../lib/authBroadcast";
+import { hasSessionHintCookie } from "../lib/sessionHint";
 import {
   fetchCurrentUser,
   loginWithApi,
@@ -32,7 +33,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
   const [status, setStatus] = useState<AuthStatus>(() => {
     if (initialStatus) return initialStatus;
     if (initialUser) return "authenticated";
-    return skipInitialRestore ? "unauthenticated" : "loading";
+    if (skipInitialRestore || !hasSessionHintCookie()) {
+      return "unauthenticated";
+    }
+    return "loading";
   });
 
   // Survives React StrictMode effect re-invocation so startup restore issues a single refresh request.
@@ -60,6 +64,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
 
   useEffect(() => {
     if (skipInitialRestore || initialStatus || initialUser) {
+      return;
+    }
+
+    if (!hasSessionHintCookie()) {
       return;
     }
 

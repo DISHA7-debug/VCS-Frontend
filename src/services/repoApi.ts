@@ -2,8 +2,10 @@ import { apiClient } from "../lib/apiClient";
 import { V1_API_PREFIX } from "../lib/env";
 import type {
   BlobReadDto,
+  CompareRefsDto,
   CursorListResponse,
   RepoBranchDto,
+  RepoCommitDetailDto,
   RepoCommitDto,
   SafeRepoDto,
   TreeReadDto,
@@ -119,6 +121,28 @@ export async function readRepoBlob(
   const encodedFile = encodePathSegments(filePath);
   const { data } = await apiClient.get<BlobReadDto>(
     `${repoBasePath(owner, name)}/blob/${encodeURIComponent(ref)}/${encodedFile}`
+  );
+  return data;
+}
+
+export async function getRepoCommitDetail(
+  owner: string,
+  name: string,
+  hash: string
+): Promise<RepoCommitDetailDto> {
+  const { data } = await apiClient.get<{ commit: RepoCommitDetailDto }>(
+    `${repoBasePath(owner, name)}/commits/${encodeURIComponent(hash)}`
+  );
+  return data.commit;
+}
+
+export async function compareRepoRefs(
+  owner: string,
+  name: string,
+  range: string
+): Promise<CompareRefsDto> {
+  const { data } = await apiClient.get<CompareRefsDto>(
+    `${repoBasePath(owner, name)}/compare/${encodeURIComponent(range)}`
   );
   return data;
 }

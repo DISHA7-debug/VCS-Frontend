@@ -8,6 +8,7 @@ import {
   useRepoIssuesQuery,
   useUpdateIssueMutation,
 } from "../hooks/queries/useIssueQueries";
+import { useRepoDetailQuery } from "../hooks/queries/useRepoQueries";
 import { useUserReposQuery } from "../hooks/queries/useUserQueries";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
@@ -52,6 +53,7 @@ const IssuesPage: React.FC = () => {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
 
+  const repoDetailQuery = useRepoDetailQuery(owner, repoName);
   const issuesQuery = useRepoIssuesQuery(
     owner,
     repoName,
@@ -70,6 +72,15 @@ const IssuesPage: React.FC = () => {
         issue.title.toLowerCase().includes(q) || issue.body.toLowerCase().includes(q)
     );
   }, [issuesQuery.data, searchQuery]);
+
+  const issuesApiErr = issuesQuery.isError ? toApiClientError(issuesQuery.error) : null;
+  const isNotFound = Boolean(
+    issuesApiErr && (issuesApiErr.status === 404 || issuesApiErr.code === "NOT_FOUND")
+  );
+  const repoOwnerId =
+    repoDetailQuery.data && typeof repoDetailQuery.data.owner === "object"
+      ? repoDetailQuery.data.owner.id
+      : repoDetailQuery.data?.owner;
 
   const handleCreateIssue = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -192,6 +203,16 @@ const IssuesPage: React.FC = () => {
             action={
               <Link to="/new" className="rs-btn rs-btn-primary">
                 Create repository
+              </Link>
+            }
+          />
+        ) : isNotFound ? (
+          <EmptyState
+            title="Repository not found"
+            description="This repository does not exist or is not visible to your account."
+            action={
+              <Link to="/" className="rs-btn rs-btn-primary">
+                Return to dashboard
               </Link>
             }
           />
@@ -338,9 +359,9 @@ const IssuesPage: React.FC = () => {
             <section className="rs-card">
               {issuesQuery.isPending ? (
                 <SkeletonList rows={4} label="Loading issues" />
-              ) : issuesQuery.isError ? (
+              ) : issuesApiErr ? (
                 <ErrorState
-                  message={toApiClientError(issuesQuery.error).message}
+                  message={issuesApiErr.message}
                   onRetry={() => void issuesQuery.refetch()}
                 />
               ) : filteredIssues.length === 0 ? (
@@ -363,7 +384,9 @@ const IssuesPage: React.FC = () => {
                     const authorId =
                       typeof issue.author === "object" ? issue.author.id : issue.author;
                     const authorName = getOwnerUsername(issue.author);
-                    const canModify = Boolean(user?.id && authorId === user.id);
+                    const canModify = Boolean(
+                      user?.id && (authorId === user.id || repoOwnerId === user.id)
+                    );
 
                     return (
                       <li

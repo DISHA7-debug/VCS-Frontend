@@ -15,6 +15,10 @@ export const queryKeys = {
       ["repos", "branches", owner.trim().toLowerCase(), name] as const,
     commits: (owner: string, name: string, branch?: string) =>
       ["repos", "commits", owner.trim().toLowerCase(), name, branch ?? ""] as const,
+    commitDetail: (owner: string, name: string, hash: string) =>
+      ["repos", "commitDetail", owner.trim().toLowerCase(), name, hash] as const,
+    compare: (owner: string, name: string, range: string) =>
+      ["repos", "compare", owner.trim().toLowerCase(), name, range] as const,
     tree: (owner: string, name: string, ref: string, path?: string) =>
       ["repos", "tree", owner.trim().toLowerCase(), name, ref, path ?? ""] as const,
     blob: (owner: string, name: string, ref: string, path: string) =>

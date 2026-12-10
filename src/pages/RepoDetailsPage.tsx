@@ -1,22 +1,24 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/StateViews";
-import { useAuth } from "../hooks/useAuth";
-import { useToast } from "../hooks/useToast";
 import {
+  useCompareRefsQuery,
   useDeleteRepoMutation,
   useRepoBlobQuery,
   useRepoBranchesQuery,
-  useRepoCommitsQuery,
+  useRepoCommitDetailQuery,
+  useRepoCommitsInfiniteQuery,
   useRepoDetailQuery,
   useRepoTreeQuery,
   useUpdateRepoMutation,
 } from "../hooks/queries/useRepoQueries";
+import { useAuth } from "../hooks/useAuth";
+import { useToast } from "../hooks/useToast";
 import { toApiClientError } from "../lib/apiClient";
 import { getOwnerUsername } from "../types/api";
 
-type RepoTab = "code" | "commits" | "pulls" | "settings";
+type RepoTab = "code" | "commits" | "compare" | "pulls" | "settings";
 
 const RepoDetailsPage: React.FC = () => {
   const { owner = "", name = "" } = useParams<{ owner: string; name: string }>();
@@ -28,6 +30,9 @@ const RepoDetailsPage: React.FC = () => {
   const [selectedBranch, setSelectedBranch] = useState<string | null>(null);
   const [treePath, setTreePath] = useState("");
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+  const [selectedCommitHash, setSelectedCommitHash] = useState<string | null>(null);
+  const [compareRangeInput, setCompareRangeInput] = useState("");
+  const [activeCompareRange, setActiveCompareRange] = useState<string | null>(null);
   const [draftDescription, setDraftDescription] = useState<string | null>(null);
   const [draftVisibility, setDraftVisibility] = useState<"public" | "private" | null>(
     null
@@ -51,11 +56,19 @@ const RepoDetailsPage: React.FC = () => {
     Boolean(repo && hasBranches && activeTab === "code")
   );
   const blobQuery = useRepoBlobQuery(owner, name, activeBranch, selectedFilePath);
-  const commitsQuery = useRepoCommitsQuery(
+  const commitsQuery = useRepoCommitsInfiniteQuery(
     owner,
     name,
     activeBranch,
-    Boolean(repo && hasBranches && activeTab === "commits")
+    Boolean(repo && hasBranches && (activeTab === "commits" || activeTab === "compare")),
+    10
+  );
+  const commitDetailQuery = useRepoCommitDetailQuery(owner, name, selectedCommitHash);
+  const compareQuery = useCompareRefsQuery(owner, name, activeCompareRange);
+
+  const commits = useMemo(
+    () => commitsQuery.data?.pages.flatMap((page) => page.items) ?? [],
+    [commitsQuery.data]
   );
 
   const updateRepoMutation = useUpdateRepoMutation(owner, name);
@@ -65,6 +78,11 @@ const RepoDetailsPage: React.FC = () => {
   const isOwner = Boolean(user?.id && ownerId && user.id === ownerId);
   const effectiveDesc = draftDescription ?? repo?.description ?? "";
   const effectiveVis = draftVisibility ?? repo?.visibility ?? "public";
+
+  const repoApiErr = repoQuery.isError ? toApiClientError(repoQuery.error) : null;
+  const isNotFound = Boolean(
+    repoApiErr && (repoApiErr.status === 404 || repoApiErr.code === "NOT_FOUND")
+  );
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,6 +107,23 @@ const RepoDetailsPage: React.FC = () => {
     }
   };
 
+  const handleCompareSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = compareRangeInput.trim();
+    if (!trimmed.includes("...")) {
+      toast.error("Compare range must use <base>...<head> format.");
+      return;
+    }
+    setActiveCompareRange(trimmed);
+  };
+
+  const openParentCompare = (parentHash: string, commitHash: string) => {
+    const range = `${parentHash}...${commitHash}`;
+    setCompareRangeInput(range);
+    setActiveCompareRange(range);
+    setActiveTab("compare");
+  };
+
   return (
     <>
       <Navbar />
@@ -98,10 +133,20 @@ const RepoDetailsPage: React.FC = () => {
           <div className="rs-card">
             <SkeletonList rows={4} label="Loading repository details" />
           </div>
-        ) : repoQuery.isError ? (
+        ) : isNotFound ? (
+          <EmptyState
+            title="Repository not found"
+            description="This repository does not exist or is not visible to your account."
+            action={
+              <Link to="/" className="rs-btn rs-btn-primary">
+                Return to dashboard
+              </Link>
+            }
+          />
+        ) : repoApiErr ? (
           <ErrorState
             title="Repository unavailable"
-            message={toApiClientError(repoQuery.error).message}
+            message={repoApiErr.message}
             onRetry={() => void repoQuery.refetch()}
           />
         ) : repo ? (
@@ -154,7 +199,7 @@ const RepoDetailsPage: React.FC = () => {
                 aria-label="Repository sections"
                 style={{ display: "flex", flexWrap: "wrap", gap: 8 }}
               >
-                {(["code", "commits", "pulls"] as const).map((tab) => (
+                {(["code", "commits", "compare", "pulls"] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
@@ -167,7 +212,9 @@ const RepoDetailsPage: React.FC = () => {
                       ? "Code"
                       : tab === "commits"
                         ? "Commits"
-                        : "Pull Requests"}
+                        : tab === "compare"
+                          ? "Compare"
+                          : "Pull Requests"}
                   </button>
                 ))}
                 {isOwner ? (
@@ -373,13 +420,14 @@ const RepoDetailsPage: React.FC = () => {
                         >
                           <code>{blobQuery.data.content ?? ""}</code>
                         </pre>
-                      ) : blobQuery.data?.downloadUrl ? (
+                      ) : blobQuery.data?.getUrl ? (
                         <p style={{ margin: 0, fontSize: 14 }}>
                           {blobQuery.data.binary
                             ? "Binary file preview is not shown inline. "
                             : "Large file is available via download. "}
                           <a
-                            href={blobQuery.data.downloadUrl}
+                            href={blobQuery.data.getUrl}
+                            target="_blank"
                             rel="noopener noreferrer"
                             download={blobQuery.data.filename}
                           >
@@ -394,10 +442,11 @@ const RepoDetailsPage: React.FC = () => {
             ) : null}
 
             {activeTab === "commits" ? (
-              <section className="rs-card">
-                <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>
-                  Commits on {activeBranch}
-                </h2>
+              <section
+                className="rs-card"
+                style={{ display: "flex", flexDirection: "column", gap: 14 }}
+              >
+                <h2 style={{ margin: 0, fontSize: 18 }}>Commits on {activeBranch}</h2>
                 {!hasBranches ? (
                   <p style={{ color: "var(--rs-text-muted)", margin: 0 }}>
                     No commits pushed yet.
@@ -409,41 +458,273 @@ const RepoDetailsPage: React.FC = () => {
                     message={toApiClientError(commitsQuery.error).message}
                     onRetry={() => void commitsQuery.refetch()}
                   />
-                ) : (commitsQuery.data?.items ?? []).length === 0 ? (
+                ) : commits.length === 0 ? (
                   <p style={{ color: "var(--rs-text-muted)", margin: 0 }}>
                     No commits on this branch.
                   </p>
                 ) : (
-                  <ul
-                    style={{
-                      listStyle: "none",
-                      padding: 0,
-                      margin: 0,
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 10,
-                    }}
-                  >
-                    {(commitsQuery.data?.items ?? []).map((commit) => (
-                      <li
-                        key={commit.hash}
+                  <>
+                    <ul
+                      style={{
+                        listStyle: "none",
+                        padding: 0,
+                        margin: 0,
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 10,
+                      }}
+                    >
+                      {commits.map((commit) => (
+                        <li
+                          key={commit.hash}
+                          style={{
+                            padding: 12,
+                            borderRadius: 8,
+                            border:
+                              selectedCommitHash === commit.hash
+                                ? "1px solid var(--rs-border-focus)"
+                                : "1px solid var(--rs-border)",
+                            background: "var(--rs-bg-elevated)",
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: "flex",
+                              flexWrap: "wrap",
+                              justifyContent: "space-between",
+                              gap: 8,
+                            }}
+                          >
+                            <div>
+                              <div style={{ fontWeight: 700, marginBottom: 4 }}>
+                                {commit.message}
+                              </div>
+                              <div
+                                style={{ fontSize: 12, color: "var(--rs-text-muted)" }}
+                              >
+                                {commit.author.name} ·{" "}
+                                <code>{commit.hash.slice(0, 12)}</code>
+                              </div>
+                            </div>
+                            <div
+                              style={{ display: "flex", gap: 8, alignItems: "center" }}
+                            >
+                              <button
+                                type="button"
+                                className="rs-btn"
+                                onClick={() =>
+                                  setSelectedCommitHash((prev) =>
+                                    prev === commit.hash ? null : commit.hash
+                                  )
+                                }
+                              >
+                                {selectedCommitHash === commit.hash
+                                  ? "Hide detail"
+                                  : "Inspect"}
+                              </button>
+                              {commit.parents[0] ? (
+                                <button
+                                  type="button"
+                                  className="rs-btn"
+                                  onClick={() =>
+                                    openParentCompare(commit.parents[0]!, commit.hash)
+                                  }
+                                >
+                                  Compare parent
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+
+                    {commitsQuery.hasNextPage ? (
+                      <div>
+                        <button
+                          type="button"
+                          className="rs-btn"
+                          disabled={commitsQuery.isFetchingNextPage}
+                          onClick={() => void commitsQuery.fetchNextPage()}
+                        >
+                          {commitsQuery.isFetchingNextPage
+                            ? "Loading more..."
+                            : "Load more commits"}
+                        </button>
+                      </div>
+                    ) : null}
+
+                    {selectedCommitHash ? (
+                      <div
                         style={{
-                          padding: 12,
-                          borderRadius: 8,
                           border: "1px solid var(--rs-border)",
-                          background: "var(--rs-bg-elevated)",
+                          borderRadius: 10,
+                          padding: 14,
+                          background: "var(--rs-bg-input)",
                         }}
                       >
-                        <div style={{ fontWeight: 700, marginBottom: 4 }}>
-                          {commit.message}
-                        </div>
-                        <div style={{ fontSize: 12, color: "var(--rs-text-muted)" }}>
-                          {commit.author.name} · <code>{commit.hash.slice(0, 12)}</code>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                        <h3 style={{ margin: "0 0 8px", fontSize: 16 }}>
+                          Commit {selectedCommitHash.slice(0, 12)}
+                        </h3>
+                        {commitDetailQuery.isPending ? (
+                          <SkeletonList rows={3} label="Loading commit detail" />
+                        ) : commitDetailQuery.isError ? (
+                          <ErrorState
+                            message={toApiClientError(commitDetailQuery.error).message}
+                            onRetry={() => void commitDetailQuery.refetch()}
+                          />
+                        ) : commitDetailQuery.data ? (
+                          <div
+                            style={{
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: 8,
+                              fontSize: 13,
+                            }}
+                          >
+                            <div>
+                              <strong>Message:</strong> {commitDetailQuery.data.message}
+                            </div>
+                            <div>
+                              <strong>Author:</strong>{" "}
+                              {commitDetailQuery.data.author.name} &lt;
+                              {commitDetailQuery.data.author.email}&gt;
+                            </div>
+                            <div>
+                              <strong>Tree hash:</strong>{" "}
+                              <code>{commitDetailQuery.data.treeHash}</code>
+                            </div>
+                            <div>
+                              <strong>
+                                Snapshot files ({commitDetailQuery.data.tree.length}):
+                              </strong>
+                              <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                                {commitDetailQuery.data.tree.map((entry) => (
+                                  <li key={entry.path}>
+                                    <code>{entry.path}</code> ({entry.size} B)
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </>
                 )}
+              </section>
+            ) : null}
+
+            {activeTab === "compare" ? (
+              <section
+                className="rs-card"
+                style={{ display: "flex", flexDirection: "column", gap: 14 }}
+              >
+                <h2 style={{ margin: 0, fontSize: 18 }}>Compare refs</h2>
+                <form
+                  onSubmit={handleCompareSubmit}
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: 8,
+                    alignItems: "center",
+                  }}
+                >
+                  <input
+                    type="text"
+                    aria-label="Compare range (<base>...<head>)"
+                    value={compareRangeInput}
+                    onChange={(e) => setCompareRangeInput(e.target.value)}
+                    placeholder="e.g. baseHash...headHash or branchA...branchB"
+                    style={{
+                      flex: "1 1 280px",
+                      padding: "8px 10px",
+                      borderRadius: 8,
+                      border: "1px solid var(--rs-border)",
+                      background: "var(--rs-bg-input)",
+                      color: "var(--rs-text-primary)",
+                    }}
+                  />
+                  <button type="submit" className="rs-btn rs-btn-primary">
+                    Compare
+                  </button>
+                </form>
+
+                {!activeCompareRange ? (
+                  <p style={{ margin: 0, color: "var(--rs-text-muted)", fontSize: 14 }}>
+                    Enter <code>&lt;base&gt;...&lt;head&gt;</code> or click{" "}
+                    <strong>Compare parent</strong> on any commit in the Commits tab.
+                  </p>
+                ) : compareQuery.isPending ? (
+                  <SkeletonList rows={3} label="Comparing refs" />
+                ) : compareQuery.isError ? (
+                  <ErrorState
+                    message={toApiClientError(compareQuery.error).message}
+                    onRetry={() => void compareQuery.refetch()}
+                  />
+                ) : compareQuery.data ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div style={{ fontSize: 13, color: "var(--rs-text-muted)" }}>
+                      Base <code>{compareQuery.data.baseCommit.hash.slice(0, 12)}</code> →
+                      Head <code>{compareQuery.data.headCommit.hash.slice(0, 12)}</code> ·{" "}
+                      {compareQuery.data.added.length} added,{" "}
+                      {compareQuery.data.modified.length} modified,{" "}
+                      {compareQuery.data.removed.length} removed
+                    </div>
+
+                    {compareQuery.data.added.map((f) => (
+                      <div key={`add-${f.path}`} className="rs-badge">
+                        + Added: {f.path} ({f.size} B)
+                      </div>
+                    ))}
+                    {compareQuery.data.removed.map((f) => (
+                      <div key={`rem-${f.path}`} className="rs-badge">
+                        - Removed: {f.path}
+                      </div>
+                    ))}
+
+                    {compareQuery.data.modified.map((mod) => (
+                      <div
+                        key={`mod-${mod.path}`}
+                        style={{
+                          border: "1px solid var(--rs-border)",
+                          borderRadius: 8,
+                          padding: 12,
+                          background: "var(--rs-bg-input)",
+                        }}
+                      >
+                        <div style={{ fontWeight: 700, marginBottom: 8 }}>
+                          {mod.path} (+{mod.additions} / -{mod.deletions})
+                        </div>
+                        {mod.binary ? (
+                          <p
+                            style={{
+                              margin: 0,
+                              fontSize: 13,
+                              color: "var(--rs-text-muted)",
+                            }}
+                          >
+                            Binary file modified.
+                          </p>
+                        ) : (
+                          <pre style={{ margin: 0, overflowX: "auto", fontSize: 12 }}>
+                            <code>
+                              {mod.lines
+                                .map((l) =>
+                                  l.type === "add"
+                                    ? `+ ${l.line}`
+                                    : l.type === "del"
+                                      ? `- ${l.line}`
+                                      : `  ${l.line}`
+                                )
+                                .join("\n")}
+                            </code>
+                          </pre>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
               </section>
             ) : null}
 

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthContext } from "../../context/authContextValue";
 import { AppThemeProvider } from "../../context/ThemeContext";
 import { ToastProvider } from "../../context/ToastContext";
+import { ApiClientError } from "../../lib/apiClient";
 import { createQueryClient } from "../../lib/queryClient";
 import * as issueApi from "../../services/issueApi";
 import * as repoApi from "../../services/repoApi";
@@ -158,6 +159,19 @@ describe("PR 1b-ii RepoDetailsPage and IssuesPage", () => {
       },
     ];
 
+    vi.spyOn(repoApi, "getRepo").mockResolvedValue({
+      id: "r1",
+      name: "demo",
+      description: "Desc",
+      visibility: "public",
+      defaultBranch: "main",
+      topics: [],
+      starCount: 0,
+      openIssueCount: 1,
+      sizeBytes: 0,
+      pushedAt: null,
+      owner: { id: "u1", username: "alice" },
+    });
     vi.spyOn(issueApi, "listRepoIssues").mockImplementation(async () => ({
       items: issues,
       nextCursor: null,
@@ -211,5 +225,182 @@ describe("PR 1b-ii RepoDetailsPage and IssuesPage", () => {
     await waitFor(() =>
       expect(screen.queryByText("#2 Add diff view")).not.toBeInTheDocument()
     );
+  });
+
+  it("supports commit pagination, commit detail, compare diff, and noopener binary download link", async () => {
+    vi.spyOn(repoApi, "getRepo").mockResolvedValue({
+      id: "r1",
+      name: "demo",
+      description: "Desc",
+      visibility: "public",
+      defaultBranch: "main",
+      topics: [],
+      starCount: 0,
+      openIssueCount: 0,
+      sizeBytes: 120,
+      pushedAt: null,
+      owner: { id: "u1", username: "alice" },
+    });
+    vi.spyOn(repoApi, "listRepoBranches").mockResolvedValue({
+      items: [{ name: "main", head: "b".repeat(64), protected: false }],
+    });
+    vi.spyOn(repoApi, "readRepoTree").mockResolvedValue({
+      ref: "main",
+      commitHash: "b".repeat(64),
+      treeHash: "c".repeat(64),
+      path: "",
+      entries: [{ type: "blob", name: "app.png", path: "app.png", size: 2048 }],
+    });
+    vi.spyOn(repoApi, "readRepoBlob").mockResolvedValue({
+      ref: "main",
+      commitHash: "b".repeat(64),
+      path: "app.png",
+      filename: "app.png",
+      blob: "d".repeat(64),
+      size: 2048,
+      mode: "presigned",
+      binary: true,
+      getUrl: "http://127.0.0.1:9000/signed-app.png",
+      expiresInSeconds: 300,
+    });
+    vi.spyOn(repoApi, "listRepoCommits")
+      .mockResolvedValueOnce({
+        branch: "main",
+        items: [
+          {
+            hash: "b".repeat(64),
+            treeHash: "c".repeat(64),
+            parents: ["a".repeat(64)],
+            author: { name: "Alice", email: "alice@example.com", timestampSeconds: 200 },
+            message: "Second commit",
+          },
+        ],
+        nextCursor: "cursor-1",
+      })
+      .mockResolvedValueOnce({
+        branch: "main",
+        items: [
+          {
+            hash: "a".repeat(64),
+            treeHash: "d".repeat(64),
+            parents: [],
+            author: { name: "Alice", email: "alice@example.com", timestampSeconds: 100 },
+            message: "Initial commit",
+          },
+        ],
+        nextCursor: null,
+      });
+    vi.spyOn(repoApi, "getRepoCommitDetail").mockResolvedValue({
+      hash: "b".repeat(64),
+      treeHash: "c".repeat(64),
+      parents: ["a".repeat(64)],
+      author: { name: "Alice", email: "alice@example.com", timestampSeconds: 200 },
+      message: "Second commit",
+      tree: [{ path: "README.md", mode: "100644", blob: "e".repeat(64), size: 15 }],
+    });
+    vi.spyOn(repoApi, "compareRepoRefs").mockResolvedValue({
+      baseCommit: { hash: "a".repeat(64), treeHash: "d".repeat(64), message: "Initial" },
+      headCommit: { hash: "b".repeat(64), treeHash: "c".repeat(64), message: "Second" },
+      added: [],
+      removed: [],
+      modified: [
+        {
+          path: "README.md",
+          oldBlob: "1".repeat(64),
+          newBlob: "2".repeat(64),
+          oldMode: "100644",
+          newMode: "100644",
+          oldSize: 5,
+          newSize: 12,
+          binary: false,
+          truncated: false,
+          additions: 1,
+          deletions: 0,
+          lines: [{ type: "add", line: "<script>alert(1)</script>" }],
+        },
+      ],
+    });
+
+    renderWithRoute(<RepoDetailsPage />, "/alice/demo", "/:owner/:name");
+
+    fireEvent.click(await screen.findByRole("button", { name: "app.png" }));
+    const dlLink = await screen.findByRole("link", { name: "Download app.png" });
+    expect(dlLink).toHaveAttribute("rel", "noopener noreferrer");
+    expect(dlLink).toHaveAttribute("target", "_blank");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Commits" }));
+    expect(await screen.findByText("Second commit")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Load more commits" }));
+    expect(await screen.findByText("Initial commit")).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Inspect" })[0]!);
+    expect(await screen.findByText("Snapshot files (1):")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Compare parent" }));
+    expect(await screen.findByText("+ <script>alert(1)</script>")).toBeInTheDocument();
+  });
+
+  it("shows Repository not found (never forbidden) on 404 private repo and shows toast on 403 issue error", async () => {
+    vi.spyOn(repoApi, "getRepo").mockRejectedValue(
+      new ApiClientError({
+        status: 404,
+        code: "NOT_FOUND",
+        message: "Repository not found",
+      })
+    );
+    vi.spyOn(repoApi, "listRepoBranches").mockResolvedValue({ items: [] });
+
+    renderWithRoute(<RepoDetailsPage />, "/bob/secret-repo", "/:owner/:name");
+    expect(await screen.findByText("Repository not found")).toBeInTheDocument();
+    expect(screen.queryByText(/forbidden/i)).not.toBeInTheDocument();
+
+    vi.restoreAllMocks();
+    vi.spyOn(repoApi, "getRepo").mockResolvedValue({
+      id: "r2",
+      name: "pub",
+      description: "",
+      visibility: "public",
+      defaultBranch: "main",
+      topics: [],
+      starCount: 0,
+      openIssueCount: 1,
+      sizeBytes: 0,
+      pushedAt: null,
+      owner: { id: "u2", username: "bob" },
+    });
+    vi.spyOn(issueApi, "listRepoIssues").mockResolvedValue({
+      items: [
+        {
+          id: "i1",
+          repo: "r2",
+          number: 1,
+          title: "My issue on Bob repo",
+          body: "",
+          state: "open",
+          author: { id: "u1", username: "alice" },
+          assignees: [],
+          labels: [],
+          closedAt: null,
+        },
+      ],
+      nextCursor: null,
+    });
+    vi.spyOn(issueApi, "deleteRepoIssue").mockRejectedValue(
+      new ApiClientError({
+        status: 403,
+        code: "FORBIDDEN",
+        message: "Only repository owners or write collaborators can delete issues",
+      })
+    );
+
+    renderWithRoute(<IssuesPage />, "/bob/pub/issues", "/:owner/:name/issues");
+    expect(await screen.findByText("#1 My issue on Bob repo")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(
+      await screen.findByText(
+        "Only repository owners or write collaborators can delete issues"
+      )
+    ).toBeInTheDocument();
   });
 });

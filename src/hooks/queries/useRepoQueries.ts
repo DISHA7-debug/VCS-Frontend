@@ -1,9 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { queryKeys } from "../../lib/queryKeys";
 import {
+  compareRepoRefs,
   createRepo,
   deleteRepo,
   getRepo,
+  getRepoCommitDetail,
   listPublicRepos,
   listRepoBranches,
   listRepoCommits,
@@ -37,16 +44,44 @@ export function useRepoBranchesQuery(owner: string, name: string) {
   });
 }
 
-export function useRepoCommitsQuery(
+export function useRepoCommitsInfiniteQuery(
   owner: string,
   name: string,
   branch?: string,
-  enabled = true
+  enabled = true,
+  limit = 10
+) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.repos.commits(owner, name, branch),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      listRepoCommits(owner, name, {
+        branch,
+        limit,
+        ...(pageParam ? { cursor: pageParam } : {}),
+      }),
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    enabled: Boolean(owner && name && enabled),
+  });
+}
+
+export function useRepoCommitDetailQuery(
+  owner: string,
+  name: string,
+  hash: string | null
 ) {
   return useQuery({
-    queryKey: queryKeys.repos.commits(owner, name, branch),
-    queryFn: () => listRepoCommits(owner, name, { branch, limit: 30 }),
-    enabled: Boolean(owner && name && enabled),
+    queryKey: queryKeys.repos.commitDetail(owner, name, hash ?? ""),
+    queryFn: () => getRepoCommitDetail(owner, name, hash ?? ""),
+    enabled: Boolean(owner && name && hash),
+  });
+}
+
+export function useCompareRefsQuery(owner: string, name: string, range: string | null) {
+  return useQuery({
+    queryKey: queryKeys.repos.compare(owner, name, range ?? ""),
+    queryFn: () => compareRepoRefs(owner, name, range ?? ""),
+    enabled: Boolean(owner && name && range && range.includes("...")),
   });
 }
 

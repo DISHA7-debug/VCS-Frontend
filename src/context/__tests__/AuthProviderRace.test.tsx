@@ -21,13 +21,32 @@ describe("AuthProvider StrictMode dedup & cross-tab BroadcastChannel logout", ()
     clearInMemoryAccessToken();
     localStorage.clear();
     sessionStorage.clear();
+    document.cookie = "rs_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
   });
 
   afterEach(() => {
+    document.cookie = "rs_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
     vi.restoreAllMocks();
   });
 
-  it("issues exactly ONE restore refresh request even when mounted inside React.StrictMode", async () => {
+  it("skips startup refresh when rs_session hint cookie is absent (no failing /refresh request)", async () => {
+    const restoreSpy = vi.spyOn(authApi, "restoreAuthSession");
+
+    render(
+      <React.StrictMode>
+        <AuthProvider>
+          <StatusProbe />
+        </AuthProvider>
+      </React.StrictMode>
+    );
+
+    expect(screen.getByTestId("auth-status")).toHaveTextContent("unauthenticated");
+    expect(screen.getByTestId("auth-user")).toHaveTextContent("none");
+    expect(restoreSpy).not.toHaveBeenCalled();
+  });
+
+  it("issues exactly ONE restore refresh request even when mounted inside React.StrictMode when rs_session=1 is present", async () => {
+    document.cookie = "rs_session=1; path=/";
     const restoreSpy = vi.spyOn(authApi, "restoreAuthSession").mockResolvedValue({
       id: "user-1",
       username: "alice",

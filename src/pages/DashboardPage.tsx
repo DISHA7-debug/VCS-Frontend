@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import Navbar from "../components/Navbar";
+import { AppShell } from "../components/AppShell";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/StateViews";
 import { usePublicReposQuery } from "../hooks/queries/useRepoQueries";
 import { useUserReposQuery } from "../hooks/queries/useUserQueries";
@@ -43,9 +43,7 @@ const DashboardPage: React.FC = () => {
   const publicRepos = publicReposQuery.data?.items ?? [];
 
   return (
-    <>
-      <Navbar />
-
+    <AppShell>
       <div className="rs-page rs-dashboard-grid">
         <aside className="rs-card" aria-label="Your repositories">
           <div
@@ -303,7 +301,7 @@ const DashboardPage: React.FC = () => {
           </section>
         </main>
       </div>
-    </>
+    </AppShell>
   );
 };
 

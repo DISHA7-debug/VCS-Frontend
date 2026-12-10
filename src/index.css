@@ -17,6 +17,15 @@ body {
   width: 100%;
   min-height: 100vh;
   background-color: var(--rs-bg-canvas);
+  background-image: radial-gradient(
+      640px 380px at 92% 0%,
+      var(--rs-corner-glow),
+      transparent 70%
+    ),
+    linear-gradient(to right, var(--rs-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--rs-grid-line) 1px, transparent 1px);
+  background-size: auto, 48px 48px, 48px 48px;
+  background-attachment: fixed;
   color: var(--rs-text-primary);
   font-family: var(--rs-font-sans);
 }
@@ -26,6 +35,15 @@ pre,
 kbd,
 .rs-mono {
   font-family: var(--rs-font-mono);
+}
+
+.rs-mono-label {
+  font-family: var(--rs-font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rs-text-muted);
 }
 
 #root {
@@ -58,7 +76,6 @@ a:hover {
 
 .rs-card-elevated {
   background: var(--rs-bg-elevated);
-  box-shadow: var(--rs-shadow);
 }
 
 .rs-btn {
@@ -75,7 +92,8 @@ a:hover {
   border: 1px solid var(--rs-border);
   background: var(--rs-bg-elevated);
   color: var(--rs-text-primary);
-  transition: background-color var(--rs-transition-fast), border-color var(--rs-transition-fast);
+  transition: background-color var(--rs-transition-fast),
+    border-color var(--rs-transition-fast), color var(--rs-transition-fast);
 }
 
 .rs-btn:hover:not(:disabled) {
@@ -127,7 +145,7 @@ a:hover {
 .rs-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   font-size: 12px;
   font-weight: 600;
   padding: 2px 9px;
@@ -201,6 +219,43 @@ a:hover {
   font-weight: 600;
 }
 
+.rs-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--rs-border);
+  border-radius: var(--rs-radius-lg);
+  background: var(--rs-bg-surface);
+}
+
+.rs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.rs-table th {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--rs-border);
+  background: var(--rs-bg-elevated);
+  font-family: var(--rs-font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rs-text-muted);
+}
+
+.rs-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--rs-border);
+  color: var(--rs-text-primary);
+}
+
+.rs-table tr:last-child td {
+  border-bottom: none;
+}
+
 .rs-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -218,7 +273,7 @@ a:hover {
   position: fixed;
   inset: 0;
   z-index: 10002;
-  background: rgba(2, 6, 23, 0.72);
+  background: rgba(0, 0, 0, 0.72);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -295,7 +350,7 @@ a:hover {
   justify-content: space-between;
   gap: 10px;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--rs-radius-md);
   border: 1px solid var(--rs-border);
   background: var(--rs-bg-surface);
   color: var(--rs-text-primary);

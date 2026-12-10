@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#131316" stroke="#2A2A30" stroke-width="2" />
+  <!-- Top rhombus -->
+  <polygon
+    points="32,14 49,23.5 32,33 15,23.5"
+    fill="#EDEDF0"
+    stroke="#0B0B0D"
+    stroke-width="2.2"
+    stroke-linejoin="round"
+  />
+  <!-- Left rhombus -->
+  <polygon
+    points="15,23.5 32,33 32,51 15,41.5"
+    fill="#5F5F6B"
+    stroke="#0B0B0D"
+    stroke-width="2.2"
+    stroke-linejoin="round"
+  />
+  <!-- Right rhombus (Amber face) -->
+  <polygon
+    points="49,23.5 32,33 32,51 49,41.5"
+    fill="#F5A524"
+    stroke="#0B0B0D"
+    stroke-width="2.2"
+    stroke-linejoin="round"
+  />
+</svg>

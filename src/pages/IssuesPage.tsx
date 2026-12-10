@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import Navbar from "../components/Navbar";
+import { AppShell } from "../components/AppShell";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/StateViews";
 import {
   useCreateIssueMutation,
@@ -130,9 +130,7 @@ const IssuesPage: React.FC = () => {
   };
 
   return (
-    <>
-      <Navbar />
-
+    <AppShell>
       <main className="rs-page" style={{ maxWidth: 960 }}>
         <div
           style={{
@@ -468,7 +466,7 @@ const IssuesPage: React.FC = () => {
           </div>
         )}
       </main>
-    </>
+    </AppShell>
   );
 };
 

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import Navbar from "../components/Navbar";
+import { AppShell } from "../components/AppShell";
 import { useCreateRepoMutation } from "../hooks/queries/useRepoQueries";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
@@ -58,9 +58,7 @@ const CreateRepoPage: React.FC = () => {
   };
 
   return (
-    <>
-      <Navbar />
-
+    <AppShell>
       <main className="rs-page" style={{ maxWidth: 760 }}>
         <h1 style={{ margin: "0 0 6px", fontSize: 28 }}>Create a new repository</h1>
         <p style={{ margin: "0 0 22px", color: "var(--rs-text-muted)" }}>
@@ -255,7 +253,7 @@ const CreateRepoPage: React.FC = () => {
           </button>
         </form>
       </main>
-    </>
+    </AppShell>
   );
 };
 

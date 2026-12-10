@@ -1,53 +1,7 @@
-:root,
-[data-theme="dark"] {
-  --rs-bg-canvas: #0b1020;
-  --rs-bg-surface: #131a2e;
-  --rs-bg-elevated: #18223d;
-  --rs-bg-input: #0a0f1d;
-  --rs-border: #283457;
-  --rs-border-focus: #38bdf8;
-  --rs-text-primary: #eef2ff;
-  --rs-text-muted: #94a3b8;
-  --rs-accent: #6366f1;
-  --rs-accent-hover: #818cf8;
-  --rs-accent-text: #ffffff;
-  --rs-link: #38bdf8;
-  --rs-danger-bg: rgba(239, 68, 68, 0.14);
-  --rs-danger-border: rgba(248, 113, 113, 0.45);
-  --rs-danger-text: #fecaca;
-  --rs-success-bg: rgba(16, 185, 129, 0.14);
-  --rs-success-border: rgba(52, 211, 153, 0.45);
-  --rs-success-text: #a7f3d0;
-  --rs-skeleton: rgba(148, 163, 184, 0.16);
-  --rs-shadow: 0 18px 45px rgba(2, 6, 23, 0.55);
-}
-
-[data-theme="light"] {
-  --rs-bg-canvas: #f4f7fb;
-  --rs-bg-surface: #ffffff;
-  --rs-bg-elevated: #f8fafc;
-  --rs-bg-input: #f8fafc;
-  --rs-border: #cbd5e1;
-  --rs-border-focus: #4f46e5;
-  --rs-text-primary: #0f172a;
-  --rs-text-muted: #475569;
-  --rs-accent: #4f46e5;
-  --rs-accent-hover: #4338ca;
-  --rs-accent-text: #ffffff;
-  --rs-link: #0284c7;
-  --rs-danger-bg: #fef2f2;
-  --rs-danger-border: #fca5a5;
-  --rs-danger-text: #991b1b;
-  --rs-success-bg: #ecfdf5;
-  --rs-success-border: #6ee7b7;
-  --rs-success-text: #065f46;
-  --rs-skeleton: rgba(100, 116, 139, 0.16);
-  --rs-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
-}
+@import "./styles/tokens.css";
 
 :root {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Helvetica, Arial, sans-serif;
+  font-family: var(--rs-font-sans);
   color: var(--rs-text-primary);
   background-color: var(--rs-bg-canvas);
 }
@@ -64,6 +18,14 @@ body {
   min-height: 100vh;
   background-color: var(--rs-bg-canvas);
   color: var(--rs-text-primary);
+  font-family: var(--rs-font-sans);
+}
+
+code,
+pre,
+kbd,
+.rs-mono {
+  font-family: var(--rs-font-mono);
 }
 
 #root {
@@ -90,8 +52,13 @@ a:hover {
 .rs-card {
   background: var(--rs-bg-surface);
   border: 1px solid var(--rs-border);
-  border-radius: 12px;
+  border-radius: var(--rs-radius-lg);
   padding: 20px;
+}
+
+.rs-card-elevated {
+  background: var(--rs-bg-elevated);
+  box-shadow: var(--rs-shadow);
 }
 
 .rs-btn {
@@ -100,13 +67,24 @@ a:hover {
   justify-content: center;
   gap: 6px;
   padding: 8px 14px;
-  border-radius: 8px;
+  border-radius: var(--rs-radius-md);
+  font-family: var(--rs-font-sans);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   border: 1px solid var(--rs-border);
   background: var(--rs-bg-elevated);
   color: var(--rs-text-primary);
+  transition: background-color var(--rs-transition-fast), border-color var(--rs-transition-fast);
+}
+
+.rs-btn:hover:not(:disabled) {
+  border-color: var(--rs-border-focus);
+}
+
+.rs-btn.rs-btn-sm {
+  padding: 6px 10px;
+  font-size: 13px;
 }
 
 .rs-btn.rs-btn-primary {
@@ -119,6 +97,26 @@ a:hover {
 
 .rs-btn.rs-btn-primary:hover:not(:disabled) {
   background: var(--rs-accent-hover);
+  border-color: var(--rs-accent-hover);
+}
+
+.rs-btn.rs-btn-danger {
+  background: var(--rs-danger-solid);
+  border-color: var(--rs-danger-solid);
+  color: var(--rs-danger-solid-text);
+}
+
+.rs-btn.rs-btn-danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.rs-btn.rs-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+}
+
+.rs-btn.rs-btn-ghost:hover:not(:disabled) {
+  background: var(--rs-bg-elevated);
 }
 
 .rs-btn:disabled {
@@ -127,19 +125,146 @@ a:hover {
 }
 
 .rs-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 12px;
   font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 2px 9px;
+  border-radius: var(--rs-radius-pill);
+  border: 1px solid var(--rs-badge-neutral-border);
+  color: var(--rs-badge-neutral-text);
+  background: var(--rs-badge-neutral-bg);
+}
+
+.rs-badge-info {
+  background: var(--rs-badge-info-bg);
+  border-color: var(--rs-badge-info-border);
+  color: var(--rs-badge-info-text);
+}
+
+.rs-badge-success {
+  background: var(--rs-badge-success-bg);
+  border-color: var(--rs-badge-success-border);
+  color: var(--rs-badge-success-text);
+}
+
+.rs-badge-warning {
+  background: var(--rs-badge-warning-bg);
+  border-color: var(--rs-badge-warning-border);
+  color: var(--rs-badge-warning-text);
+}
+
+.rs-badge-danger {
+  background: var(--rs-badge-danger-bg);
+  border-color: var(--rs-badge-danger-border);
+  color: var(--rs-badge-danger-text);
+}
+
+.rs-input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rs-input-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--rs-text-primary);
+}
+
+.rs-control {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--rs-radius-md);
   border: 1px solid var(--rs-border);
+  background: var(--rs-bg-input);
+  color: var(--rs-text-primary);
+  font-family: var(--rs-font-sans);
+  font-size: 14px;
+}
+
+.rs-control-error {
+  border-color: var(--rs-danger-border);
+}
+
+.rs-input-hint {
+  margin: 0;
+  font-size: 12px;
   color: var(--rs-text-muted);
+}
+
+.rs-input-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--rs-danger-text);
+  font-weight: 600;
+}
+
+.rs-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: var(--rs-radius-md);
+  border: 1px solid var(--rs-border);
   background: var(--rs-bg-elevated);
+  color: var(--rs-text-primary);
+  cursor: pointer;
+}
+
+.rs-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10002;
+  background: rgba(2, 6, 23, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.rs-modal {
+  width: min(520px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  background: var(--rs-bg-surface);
+  border: 1px solid var(--rs-border);
+  border-radius: var(--rs-radius-lg);
+  box-shadow: var(--rs-shadow);
+  padding: 20px;
+}
+
+.rs-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.rs-modal-title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.rs-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rs-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
 }
 
 .rs-skeleton {
   background: var(--rs-skeleton);
-  border-radius: 8px;
+  border-radius: var(--rs-radius-md);
   animation: rs-pulse 1.4s ease-in-out infinite;
 }
 

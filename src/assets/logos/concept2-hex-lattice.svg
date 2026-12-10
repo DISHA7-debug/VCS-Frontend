@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <polygon
+    points="32,5 56,18 56,46 32,59 8,46 8,18"
+    fill="#0F172A"
+    stroke="#6366F1"
+    stroke-width="5"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M23 44 V20 M23 36 C23 28 41 29 41 21"
+    stroke="#38BDF8"
+    stroke-width="5.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="23" cy="20" r="5" fill="#818CF8" />
+  <circle cx="23" cy="44" r="5" fill="#818CF8" />
+  <circle cx="41" cy="21" r="5.5" fill="#10B981" />
+</svg>

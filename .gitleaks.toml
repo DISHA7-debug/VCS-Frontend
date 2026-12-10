@@ -4,5 +4,8 @@ title = "RepoSphere Frontend Gitleaks Configuration"
 useDefault = true
 
 [allowlist]
-description = "Allowlist verified non-secret Vitest fixture token ('verify_tok_12345678') in commit 4539579c"
+description = "Allowlist ONLY verified Vitest fixture fingerprints 4539579c1ce9d6e8103acd27da9e953f63bcaaab:src/pages/auth/__tests__/AuthFlows.test.tsx:generic-api-key:23 and :32"
+condition = "AND"
 commits = ["4539579c1ce9d6e8103acd27da9e953f63bcaaab"]
+paths = ['^src/pages/auth/__tests__/AuthFlows\.test\.tsx$']
+regexes = ['^verify_tok_12345678$']

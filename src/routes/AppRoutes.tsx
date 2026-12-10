@@ -1,12 +1,12 @@
 import React from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import Issue from "../components/issue/Issue";
 import Navbar from "../components/Navbar";
-import RepoDetails from "../components/repo/RepoDetails";
 import { ProtectedRoute } from "../components/auth/ProtectedRoute";
 import CreateRepoPage from "../pages/CreateRepoPage";
 import DashboardPage from "../pages/DashboardPage";
+import IssuesPage from "../pages/IssuesPage";
 import ProfilePage from "../pages/ProfilePage";
+import RepoDetailsPage from "../pages/RepoDetailsPage";
 import { ForgotPasswordPage } from "../pages/auth/ForgotPasswordPage";
 import { LoginPage } from "../pages/auth/LoginPage";
 import { RegisterPage } from "../pages/auth/RegisterPage";
@@ -65,12 +65,13 @@ export const AppRoutes: React.FC = () => {
             />
           }
         />
-        <Route path="/issues" element={<Issue />} />
-        <Route path="/repo/:id" element={<RepoDetails />} />
+        <Route path="/issues" element={<IssuesPage />} />
+        <Route path="/repo/:id" element={<Navigate to="/" replace />} />
         <Route path="/profile" element={<ProfilePage />} />
 
         {/* Dynamic user and repository routes (declared after static routes) */}
-        <Route path="/:owner/:name" element={<RepoDetails />} />
+        <Route path="/:owner/:name/issues" element={<IssuesPage />} />
+        <Route path="/:owner/:name" element={<RepoDetailsPage />} />
         <Route path="/:username" element={<ProfilePage />} />
       </Route>
     </Routes>

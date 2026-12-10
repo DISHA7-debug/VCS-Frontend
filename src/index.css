@@ -109,13 +109,15 @@ a:hover {
   color: var(--rs-text-primary);
 }
 
-.rs-btn-primary {
+.rs-btn.rs-btn-primary {
+  width: auto;
+  height: auto;
   background: var(--rs-accent);
-  border-color: var(--rs-accent);
+  border: 1px solid var(--rs-accent);
   color: var(--rs-accent-text);
 }
 
-.rs-btn-primary:hover:not(:disabled) {
+.rs-btn.rs-btn-primary:hover:not(:disabled) {
   background: var(--rs-accent-hover);
 }
 

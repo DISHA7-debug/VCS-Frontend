@@ -272,3 +272,44 @@
 .create-issue-btn:hover {
   filter: brightness(1.05);
 }
+
+@media screen and (max-width: 768px) {
+  .issue-page {
+    grid-template-columns: 1fr;
+  }
+
+  .issue-sidebar {
+    border-right: none;
+    border-bottom: 1px solid #21262d;
+  }
+
+  .issue-main {
+    padding: 16px;
+    min-width: 0;
+  }
+
+  .issue-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .issue-actions {
+    flex-wrap: wrap;
+  }
+
+  .issue-searchbox {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .issue-searchbox input {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .modal-box {
+    width: calc(100vw - 32px);
+    max-width: 520px;
+  }
+}

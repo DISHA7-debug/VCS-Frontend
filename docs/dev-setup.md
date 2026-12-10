@@ -59,6 +59,14 @@ Open `http://localhost:5173`. Both `localhost:5173` and `localhost:3002` share t
 npm run lint
 npm run format:check
 npm run typecheck
+npm test
 npm run build
 npm audit --omit=dev --audit-level=high
 ```
+
+## 4. Environment & Preview Security Rules
+
+- **No secrets in `VITE_*`:** Vite bundles every `VITE_*` variable into public client JavaScript. Keep `VITE_API_URL` strictly to a public origin URL; never place database URIs, JWT secrets, or third-party API keys in `VITE_*` variables.
+- **Vercel preview isolation:** Set `VITE_API_URL` for Vercel Preview deployments only to an isolated staging/mock API (never production data/credentials).
+- **Credentialed CORS (`localhost:5173` → `localhost:3002`):** `VCS-Backend` defaults `CORS_ORIGINS=http://localhost:5173` with `credentials: true` and sets the `HttpOnly; SameSite=Lax; Path=/api/v1/auth` refresh cookie on login/register/refresh. Always open the app at `http://localhost:5173` (matching `CORS_ORIGINS` and `localhost`) rather than `127.0.0.1:5173`.
+

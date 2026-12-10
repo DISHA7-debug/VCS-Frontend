@@ -1,0 +1,8 @@
+title = "RepoSphere Frontend Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist verified non-secret Vitest fixture token ('verify_tok_12345678') in commit 4539579c"
+commits = ["4539579c1ce9d6e8103acd27da9e953f63bcaaab"]

@@ -1,5 +1,6 @@
 .profile-page-wrapper {
   width: 100%;
+  box-sizing: border-box;
   min-height: calc(100vh - 64px);
   display: flex;
   justify-content: center;
@@ -69,9 +70,9 @@
 
 .heat-map-section {
   flex: 1;
+  min-width: 0;
   max-width: 980px;
-  transform: scale(1.15);
-  transform-origin: top left;
+  overflow-x: auto;
 }
 
 .heatmap-title {
@@ -79,7 +80,6 @@
   font-weight: 800;
   margin: 0 0 18px;
 }
-
 
 /* LOGOUT BUTTON */
 .logout-btn {
@@ -108,12 +108,21 @@
 @media screen and (max-width: 950px) {
   .profile-page-wrapper {
     flex-direction: column;
-    align-items: center;
-    gap: 30px;
+    align-items: stretch;
+    gap: 24px;
+    padding: 24px 16px;
+    box-sizing: border-box;
+  }
+
+  .user-profile-section {
+    width: 100%;
+    max-width: 320px;
+    margin: 0 auto;
   }
 
   .heat-map-section {
     width: 100%;
-    max-width: 900px;
+    max-width: 100%;
+    overflow-x: auto;
   }
 }

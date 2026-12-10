@@ -149,7 +149,7 @@ export async function forgotPasswordWithApi(email: string): Promise<string> {
 
 export async function resetPasswordWithApi(params: {
   token: string;
-  newPassword: string;
+  password: string;
 }): Promise<void> {
   await apiClient.post(`${V1_API_PREFIX}/auth/reset-password`, params);
   clearInMemoryAccessToken();

@@ -85,7 +85,7 @@ describe("Auth pages security & routing", () => {
     await waitFor(() => {
       expect(resetSpy).toHaveBeenCalledWith({
         token: "reset_tok_abcdef12",
-        newPassword: "VeryStrong!Password2026",
+        password: "VeryStrong!Password2026",
       });
     });
     expect(await screen.findByText(/password updated/i)).toBeInTheDocument();

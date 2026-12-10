@@ -43,7 +43,7 @@ export const ResetPasswordPage: React.FC = () => {
 
     try {
       setSubmitting(true);
-      await resetPasswordWithApi({ token, newPassword });
+      await resetPasswordWithApi({ token, password: newPassword });
       setCompleted(true);
       setNewPassword("");
       setConfirmPassword("");

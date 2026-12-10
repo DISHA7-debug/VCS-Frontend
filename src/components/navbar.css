@@ -12,14 +12,17 @@
   top: 0;
   z-index: 9999;
 
-  height: 64px;
+  min-height: 64px;
   width: 100%;
+  box-sizing: border-box;
 
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 8px 16px;
 
-  padding: 0 28px;
+  padding: 6px 28px;
   background: var(--bg);
   backdrop-filter: blur(10px);
 
@@ -58,8 +61,9 @@
 /* RIGHT LINKS */
 .nav-right {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 8px 14px;
 }
 
 .nav-right a {
@@ -74,4 +78,19 @@
 .nav-right a:hover {
   background: #161b22;
   color: var(--accent);
+}
+
+@media screen and (max-width: 640px) {
+  .navbar {
+    padding: 8px 12px;
+  }
+
+  .nav-right {
+    gap: 6px;
+  }
+
+  .nav-right a {
+    font-size: 13px;
+    padding: 6px 8px;
+  }
 }

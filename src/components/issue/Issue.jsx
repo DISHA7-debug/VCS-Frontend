@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import Navbar from "../Navbar";
 import "./issue.css";
-
-import { API_URL } from "../../config";
-
+import { useAuth } from "../../hooks/useAuth";
+import { apiClient, toApiClientError } from "../../lib/apiClient";
 
 const Issue = () => {
-  const currentUserId = localStorage.getItem("userId");
+  const { user } = useAuth();
+  const currentUserId = user?.id;
 
   const [activeTab, setActiveTab] = useState("assigned");
   const [query, setQuery] = useState("");
@@ -26,19 +26,15 @@ const Issue = () => {
     const fetchAll = async () => {
       try {
         setLoading(true);
-
-        const token = localStorage.getItem("token");
-        const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-
-        const repoRes = await fetch(`${API_URL}/repo/all`, { headers: authHeaders });
-        const repoData = await repoRes.json();
-        setRepos(Array.isArray(repoData) ? repoData : []);
-
-        const issueRes = await fetch(`${API_URL}/issue/all`, { headers: authHeaders });
-        const issueData = await issueRes.json();
-        setIssues(Array.isArray(issueData) ? issueData : []);
-      } catch (err) {
-        console.log("Issues fetch error:", err);
+        const [repoRes, issueRes] = await Promise.all([
+          apiClient.get("/repo/all"),
+          apiClient.get("/issue/all"),
+        ]);
+        setRepos(Array.isArray(repoRes.data) ? repoRes.data : []);
+        setIssues(Array.isArray(issueRes.data) ? issueRes.data : []);
+      } catch {
+        setRepos([]);
+        setIssues([]);
       } finally {
         setLoading(false);
       }
@@ -113,8 +109,7 @@ const Issue = () => {
       return;
     }
 
-    const token = localStorage.getItem("token");
-    if (!token) {
+    if (!user) {
       alert("Please log in first!");
       return;
     }
@@ -128,20 +123,8 @@ const Issue = () => {
         status: "open",
       };
 
-      const res = await fetch(`${API_URL}/issue/create`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(body),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data?.error || data?.message || "Issue create failed!");
-        return;
-      }
+      const res = await apiClient.post("/issue/create", body);
+      const data = res.data;
 
       // ✅ Add new issue in UI instantly
       setIssues((prev) => [data, ...prev]);
@@ -152,8 +135,7 @@ const Issue = () => {
       setDescription("");
       setShowModal(false);
     } catch (err) {
-      console.log("Create issue error:", err);
-      alert("Issue create failed!");
+      alert(toApiClientError(err).message || "Issue create failed!");
     }
   };
 

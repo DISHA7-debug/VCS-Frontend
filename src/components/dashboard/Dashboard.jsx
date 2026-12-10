@@ -1,69 +1,56 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../Navbar";
 import "./dashboard.css";
-import { API_URL } from "../../config";
-
-
-
+import { useAuth } from "../../hooks/useAuth";
+import { apiClient } from "../../lib/apiClient";
 
 const Dashboard = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [repos, setRepos] = useState([]); // ✅ always array
   const [loading, setLoading] = useState(true);
   const [selectedRepo, setSelectedRepo] = useState(null);
 
-  const fetchRepos = async () => {
-  try {
-    setLoading(true);
+  const fetchRepos = useCallback(async () => {
+    try {
+      setLoading(true);
+      const userID = user?.id;
 
-    const userID = localStorage.getItem("userId");
-    console.log("✅ USER ID:", userID);
+      if (!userID) {
+        setRepos([]);
+        setSelectedRepo(null);
+        setLoading(false);
+        return;
+      }
 
-    if (!userID) {
-      console.log("❌ No userID in localStorage");
+      const res = await apiClient.get(`/repo/user/${userID}`);
+      const data = res.data;
+
+      const repoArray = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.repos)
+        ? data.repos
+        : Array.isArray(data?.repositories)
+        ? data.repositories
+        : Array.isArray(data?.data)
+        ? data.data
+        : [];
+
+      setRepos(repoArray);
+      setSelectedRepo(repoArray[0] || null);
+    } catch {
       setRepos([]);
       setSelectedRepo(null);
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const token = localStorage.getItem("token");
-    const res = await fetch(`${API_URL}/repo/user/${userID}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    const data = await res.json();
-
-    console.log("✅ Repo API Response:", data);
-
-    const repoArray = Array.isArray(data)
-      ? data
-      : Array.isArray(data?.repos)
-      ? data.repos
-      : Array.isArray(data?.repositories)
-      ? data.repositories
-      : Array.isArray(data?.data)
-      ? data.data
-      : [];
-
-    console.log("✅ Final repoArray:", repoArray);
-
-    setRepos(repoArray);
-    setSelectedRepo(repoArray[0] || null);
-  } catch (err) {
-    console.log("❌ Error fetching repos:", err);
-    setRepos([]);
-    setSelectedRepo(null);
-  } finally {
-    setLoading(false);
-  }
-};
-
+  }, [user?.id]);
 
   useEffect(() => {
     fetchRepos();
-  }, []);
+  }, [fetchRepos]);
 
   return (
     <>
@@ -75,7 +62,7 @@ const Dashboard = () => {
           <div className="left-top">
             <h4>Top repositories</h4>
 
-            <button className="new-btn" onClick={() => navigate("/create")}>
+            <button className="new-btn" onClick={() => navigate("/new")}>
               New
             </button>
           </div>

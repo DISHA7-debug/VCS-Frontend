@@ -1,51 +1,40 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
 import "./profile.css";
 import Navbar from "../Navbar";
 import HeatMapProfile from "./HeatMap";
-import { useAuth } from "../../authContext";
-import { API_URL } from "../../config";
+import { useAuth } from "../../hooks/useAuth";
+import { apiClient } from "../../lib/apiClient";
 
 const Profile = () => {
   const navigate = useNavigate();
-  const { setCurrentUser } = useAuth();
+  const { user, logout } = useAuth();
 
   const [userDetails, setUserDetails] = useState({
-    username: "",
+    username: user?.username || "",
   });
 
   useEffect(() => {
     const fetchUserDetails = async () => {
-      const userId = localStorage.getItem("userId");
-      const token = localStorage.getItem("token");
-
-      if (!userId || !token) {
-        navigate("/auth");
+      if (!user?.id) {
+        navigate("/login");
         return;
       }
 
       try {
-        const response = await axios.get(`${API_URL}/userProfile/${userId}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
+        const response = await apiClient.get(`/userProfile/${user.id}`);
         setUserDetails(response.data);
-      } catch (err) {
-        console.error("Cannot fetch user details:", err);
+      } catch {
+        setUserDetails({ username: user.username });
       }
     };
 
     fetchUserDetails();
-  }, [navigate]);
+  }, [navigate, user?.id, user?.username]);
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("userId");
-    setCurrentUser(null);
-    navigate("/auth");
+  const handleLogout = async () => {
+    await logout();
+    navigate("/login");
   };
 
   return (

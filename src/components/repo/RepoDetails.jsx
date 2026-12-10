@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import Navbar from "../Navbar";
 import "./createRepo.css";
-import { API_URL } from "../../config";
+import { apiClient } from "../../lib/apiClient";
 
 const RepoDetails = () => {
   const { id } = useParams();
@@ -11,18 +11,17 @@ const RepoDetails = () => {
   useEffect(() => {
     const fetchRepo = async () => {
       try {
-        const token = localStorage.getItem("token");
-        const res = await fetch(`${API_URL}/repo/${id}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-        const data = await res.json();
+        const res = await apiClient.get(`/repo/${id}`);
+        const data = res.data;
         setRepo(Array.isArray(data) ? data[0] : data);
-      } catch (err) {
-        console.log(err);
+      } catch {
+        setRepo(null);
       }
     };
 
-    fetchRepo();
+    if (id) {
+      fetchRepo();
+    }
   }, [id]);
 
   return (

@@ -2,10 +2,12 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../Navbar";
 import "./createRepo.css";
-import { API_URL } from "../../config";
+import { useAuth } from "../../hooks/useAuth";
+import { apiClient, toApiClientError } from "../../lib/apiClient";
 
 const CreateRepo = () => {
     const navigate = useNavigate();
+    const { user } = useAuth();
 
     const [repoName, setRepoName] = useState("");
     const [description, setDescription] = useState("");
@@ -20,11 +22,9 @@ const CreateRepo = () => {
             return;
         }
 
-        const userID = localStorage.getItem("userId");
-        const token = localStorage.getItem("token");
-        if (!userID || !token) {
+        if (!user) {
             alert("User not logged in!");
-            navigate("/auth");
+            navigate("/login");
             return;
         }
 
@@ -37,34 +37,12 @@ const CreateRepo = () => {
                 visibility: Boolean(visibility),
             };
 
-            const res = await fetch(`${API_URL}/repo/create`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify(payload),
-            });
-
-            // ✅ SAFE RESPONSE PARSING
-            const text = await res.text();
-            let data;
-            try {
-                data = JSON.parse(text);
-            } catch {
-                data = { message: text };
-            }
-
-            if (!res.ok) {
-                alert(data?.message || "Repo creation failed!");
-                return;
-            }
+            await apiClient.post("/repo/create", payload);
 
             alert("Repository created successfully ✅");
             navigate("/");
         } catch (err) {
-            console.log(err);
-            alert("Something went wrong!");
+            alert(toApiClientError(err).message || "Repo creation failed!");
         } finally {
             setLoading(false);
         }
@@ -90,7 +68,7 @@ const CreateRepo = () => {
                                 <div className="repo-field">
                                     <label>Owner *</label>
                                     <div className="repo-owner-box">
-                                        {localStorage.getItem("userId")}
+                                        {user?.username || user?.id}
                                     </div>
                                 </div>
 

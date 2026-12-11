@@ -220,7 +220,26 @@ export const TokensSettingsSection: React.FC = () => {
                 );
               })}
             </div>
+            <p
+              data-testid="pat-management-notice"
+              style={{ margin: "10px 0 0", fontSize: 12, color: "var(--rs-text-muted)" }}
+            >
+              Personal access tokens cannot create, view, or revoke other personal access
+              tokens.
+            </p>
           </div>
+
+          {selectedScopes.includes("repo:write") ? (
+            <div
+              className="rs-token-warning"
+              role="status"
+              data-testid="pat-write-warning"
+            >
+              Warning: <strong>repo:write</strong> grants push access to commits,
+              branches, and issues across repositories you can write to. Store this token
+              securely and use read-only scopes when write access is not required.
+            </div>
+          ) : null}
 
           {formError ? (
             <div className="rs-input-error" role="alert">

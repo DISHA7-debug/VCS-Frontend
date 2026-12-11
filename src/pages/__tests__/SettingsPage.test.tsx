@@ -154,6 +154,18 @@ describe("SettingsPage (PR 3C)", () => {
     renderSettings("/settings/tokens");
 
     expect((await screen.findAllByText("Old CLI Token")).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("pat-management-notice").textContent).toMatch(
+      /cannot create, view, or revoke other personal access tokens/i
+    );
+    expect(screen.getByTestId("pat-write-warning")).toBeTruthy();
+
+    const writeCheckbox = screen.getByRole("checkbox", { name: /repo:write/i });
+    fireEvent.click(writeCheckbox);
+    expect(screen.queryByTestId("pat-write-warning")).toBeNull();
+    expect(screen.getByTestId("pat-management-notice")).toBeTruthy();
+    fireEvent.click(writeCheckbox);
+    expect(screen.getByTestId("pat-write-warning")).toBeTruthy();
+
     fireEvent.change(screen.getByLabelText("Token note"), {
       target: { value: "Laptop CLI" },
     });

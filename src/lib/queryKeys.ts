@@ -1,4 +1,9 @@
 export const queryKeys = {
+  account: {
+    me: () => ["account", "me"] as const,
+    sessions: () => ["account", "sessions"] as const,
+    tokens: () => ["account", "tokens"] as const,
+  },
   users: {
     detail: (username: string) =>
       ["users", "detail", username.trim().toLowerCase()] as const,

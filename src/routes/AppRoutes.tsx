@@ -1,6 +1,5 @@
 import React, { Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { AppShell } from "../components/AppShell";
 import { ProtectedRoute } from "../components/auth/ProtectedRoute";
 import { useAuth } from "../hooks/useAuth";
 import CreateRepoPage from "../pages/CreateRepoPage";
@@ -10,6 +9,7 @@ import IssuesPage from "../pages/IssuesPage";
 import { LandingPage } from "../pages/LandingPage";
 import ProfilePage from "../pages/ProfilePage";
 import RepoDetailsPage from "../pages/RepoDetailsPage";
+import { SettingsPage } from "../pages/SettingsPage";
 import { ForgotPasswordPage } from "../pages/auth/ForgotPasswordPage";
 import { LoginPage } from "../pages/auth/LoginPage";
 import { RegisterPage } from "../pages/auth/RegisterPage";
@@ -21,18 +21,6 @@ const DevStyleguidePage = import.meta.env.DEV
       import("../pages/StyleguidePage").then((m) => ({ default: m.StyleguidePage }))
     )
   : null;
-
-const ComingSoonPage: React.FC<{ title: string; subtitle: string }> = ({
-  title,
-  subtitle,
-}) => (
-  <AppShell>
-    <main className="rs-page" style={{ maxWidth: 720 }}>
-      <h1>{title}</h1>
-      <p style={{ color: "var(--rs-text-muted)" }}>{subtitle}</p>
-    </main>
-  </AppShell>
-);
 
 const HomeRoute: React.FC = () => {
   const { status } = useAuth();
@@ -85,15 +73,8 @@ export const AppRoutes: React.FC = () => {
       <Route element={<ProtectedRoute />}>
         <Route path="/new" element={<CreateRepoPage />} />
         <Route path="/create" element={<Navigate to="/new" replace />} />
-        <Route
-          path="/settings/*"
-          element={
-            <ComingSoonPage
-              title="Settings"
-              subtitle="Profile, active sessions, and personal access token controls ship in PR 3C."
-            />
-          }
-        />
+        <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
+        <Route path="/settings/:section" element={<SettingsPage />} />
         <Route path="/issues" element={<IssuesPage />} />
         <Route path="/repo/:id" element={<Navigate to="/" replace />} />
         <Route path="/profile" element={<ProfilePage />} />

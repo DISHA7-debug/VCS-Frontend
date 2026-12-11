@@ -50,3 +50,9 @@ Visual direction draws structural inspiration (never copying assets, imagery, co
 ## 5. Quality & Performance Budgets
 - Landing LCP `< 2.5s` on throttled mobile profile; hero screenshots in `.webp` with explicit `width` and `height`.
 - Screenshots at `1280px` and `375px` (dark + light), WCAG AA contrast report, keyboard navigation check, unit + Playwright tests, CI green, and manual test script on every PR.
+
+## 6. External Avatar CSP & Privacy Trade-Off
+- Both client (`Avatar` / `ProfileSettingsSection`) and backend (`PATCH /api/v1/me`) accept **only `https://`** URLs (or an empty string) for `avatarUrl`, rejecting `http://`, `javascript:`, `data:`, and malformed URLs.
+- [`vercel.json`](../vercel.json) enforces a deliberate Content Security Policy (`default-src 'self'; script-src 'self'; font-src 'self'; img-src 'self' data: https:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'`) while [`Avatar`](../src/components/ui/Avatar.tsx) applies `loading="lazy"`, `referrerPolicy="no-referrer"`, and falls back automatically to an initials badge when `avatarUrl` is empty or fails to load (`onError`).
+- **Privacy trade-off:** Allowing `img-src https:` lets users link any HTTPS avatar host without storing user image binaries in S3 yet, **at the cost that any visitor's browser sends an HTTPS request directly to the third-party host** (revealing viewer IP address and timing to the host owner, though `Referrer` is suppressed via `no-referrer`). A production follow-up can close this metadata leak by routing/proxying uploaded avatars through the first-party S3 bucket behind `/avatars/` so `img-src` narrows to `'self'`.
+

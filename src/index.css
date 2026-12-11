@@ -165,6 +165,8 @@ a:hover {
   border: 1px solid var(--rs-badge-neutral-border);
   color: var(--rs-badge-neutral-text);
   background: var(--rs-badge-neutral-bg);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .rs-badge-info {
@@ -262,6 +264,10 @@ a:hover {
   padding: 12px 14px;
   border-bottom: 1px solid var(--rs-border);
   color: var(--rs-text-primary);
+}
+
+.rs-table a {
+  color: var(--rs-link);
 }
 
 .rs-table tr:last-child td {

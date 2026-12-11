@@ -10,7 +10,11 @@ import { AuthContext } from "../../context/authContextValue";
 import { ThemeContext } from "../../context/themeContextValue";
 import { ToastProvider } from "../../context/ToastContext";
 
-function renderWithShell(ui: React.ReactElement, theme: "dark" | "light" = "dark") {
+function renderWithShell(
+  ui: React.ReactElement,
+  theme: "dark" | "light" = "dark",
+  anonymous = false
+) {
   const toggleTheme = vi.fn();
   const logout = vi.fn().mockResolvedValue(undefined);
 
@@ -20,17 +24,19 @@ function renderWithShell(ui: React.ReactElement, theme: "dark" | "light" = "dark
         <ToastProvider>
           <AuthContext.Provider
             value={{
-              user: {
-                id: "u1",
-                username: "alice",
-                email: "alice@example.com",
-                emailVerified: true,
-                role: "user",
-                avatarUrl: undefined,
-                bio: "",
-                createdAt: "2026-01-01T00:00:00.000Z",
-              },
-              status: "authenticated",
+              user: anonymous
+                ? null
+                : {
+                    id: "u1",
+                    username: "alice",
+                    email: "alice@example.com",
+                    emailVerified: true,
+                    role: "user",
+                    avatarUrl: undefined,
+                    bio: "",
+                    createdAt: "2026-01-01T00:00:00.000Z",
+                  },
+              status: anonymous ? "unauthenticated" : "authenticated",
               login: vi.fn(),
               register: vi.fn(),
               logout,
@@ -49,7 +55,23 @@ function renderWithShell(ui: React.ReactElement, theme: "dark" | "light" = "dark
 }
 
 describe("Navbar, AppShell, BrandLockup, and shared UI primitives", () => {
-  it("renders public Navbar links and toggles the accessible mobile menu with Escape", () => {
+  it("renders public Navbar anonymous links (Explore, Sign in, Get started)", () => {
+    renderWithShell(<Navbar />, "dark", true);
+    expect(screen.getByRole("link", { name: "Explore" })).toHaveAttribute(
+      "href",
+      "/explore"
+    );
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/login"
+    );
+    expect(screen.getByRole("link", { name: "Get started" })).toHaveAttribute(
+      "href",
+      "/register"
+    );
+  });
+
+  it("renders authenticated Navbar links and toggles the accessible mobile menu with Escape", () => {
     renderWithShell(<Navbar />);
 
     expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/");

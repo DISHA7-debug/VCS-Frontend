@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useParams } from "react-router-dom";
-import { AppShell } from "../components/AppShell";
+import { AdaptiveShell } from "../components/AppShell";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/StateViews";
 import { ContributionHeatmap } from "../components/user/ContributionHeatmap";
 import {
@@ -25,7 +25,7 @@ const ProfilePage: React.FC = () => {
   const repos = reposQuery.data?.items ?? [];
 
   return (
-    <AppShell>
+    <AdaptiveShell>
       <main className="rs-page">
         {userQuery.isPending ? (
           <div className="rs-card">
@@ -193,7 +193,7 @@ const ProfilePage: React.FC = () => {
           </div>
         ) : null}
       </main>
-    </AppShell>
+    </AdaptiveShell>
   );
 };
 

@@ -174,6 +174,44 @@ export interface SafeIssueDto {
   updatedAt?: string;
 }
 
+export type PatScope = "repo:read" | "repo:write" | "user:read";
+
+export interface UpdateMePayload {
+  username?: string;
+  bio?: string;
+  avatarUrl?: string;
+}
+
+export interface SessionInfoDto {
+  familyId: string;
+  ip: string;
+  userAgent: string;
+  createdAt?: string;
+  expiresAt: string;
+}
+
+export interface PersonalAccessTokenDto {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: PatScope[];
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  createdAt?: string;
+}
+
+export interface CreatePatPayload {
+  name: string;
+  scopes: PatScope[];
+  expiresInDays?: number;
+}
+
+export interface CreatePatResponse {
+  token: string;
+  personalAccessToken: PersonalAccessTokenDto;
+}
+
 export function getOwnerUsername(
   owner: SafeRepoOwnerDto | SafeIssueAuthorDto | string
 ): string {

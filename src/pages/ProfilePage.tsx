@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useParams } from "react-router-dom";
 import { AdaptiveShell } from "../components/AppShell";
+import { Avatar } from "../components/ui/Avatar";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/StateViews";
 import { ContributionHeatmap } from "../components/user/ContributionHeatmap";
 import {
@@ -40,23 +41,8 @@ const ProfilePage: React.FC = () => {
         ) : profile ? (
           <div className="rs-profile-grid">
             <aside className="rs-card" aria-label="User summary">
-              <div
-                aria-hidden="true"
-                style={{
-                  width: 88,
-                  height: 88,
-                  borderRadius: "50%",
-                  background: "var(--rs-accent)",
-                  color: "var(--rs-accent-text)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: 32,
-                  fontWeight: 800,
-                  marginBottom: 14,
-                }}
-              >
-                {profile.username.slice(0, 1).toUpperCase()}
+              <div style={{ marginBottom: 14 }}>
+                <Avatar username={profile.username} src={profile.avatarUrl} size={88} />
               </div>
 
               <h1 style={{ margin: "0 0 6px", fontSize: 24 }}>@{profile.username}</h1>

@@ -1,18 +1,14 @@
 import React, { useState } from "react";
+import { Avatar } from "../ui/Avatar";
 import { Badge, Button, Card, Input, Textarea } from "../ui/Primitives";
 import { ErrorState, SkeletonCard } from "../ui/StateViews";
 import { useMeQuery, useUpdateMeMutation } from "../../hooks/queries/useAccountQueries";
 import { useToast } from "../../hooks/useToast";
 import { toApiClientError } from "../../lib/apiClient";
+import { isValidHttpsAvatarUrl } from "../../lib/avatar";
 import { resendVerificationWithApi, type AuthUser } from "../../services/authApi";
 
 const USERNAME_PATTERN = /^[a-z0-9-]{3,39}$/;
-
-function isValidAvatarUrl(value: string): boolean {
-  const trimmed = value.trim();
-  if (!trimmed) return true;
-  return trimmed.startsWith("https://") || trimmed.startsWith("http://");
-}
 
 interface ProfileFormProps {
   me: AuthUser;
@@ -74,8 +70,8 @@ const ProfileForm: React.FC<ProfileFormProps> = ({ me }) => {
       return;
     }
 
-    if (!isValidAvatarUrl(normalizedAvatar)) {
-      setFormError("Avatar URL must start with https:// or http:// (or be left blank).");
+    if (!isValidHttpsAvatarUrl(normalizedAvatar)) {
+      setFormError("Avatar URL must start with https:// (or be left blank).");
       return;
     }
 
@@ -170,27 +166,21 @@ const ProfileForm: React.FC<ProfileFormProps> = ({ me }) => {
             value={avatarUrl}
             onChange={(e) => setAvatarUrl(e.target.value)}
             placeholder="https://example.com/avatar.png"
-            hint="Optional public image URL starting with https:// or http://."
+            hint="Optional public image URL starting with https:// (loaded with no-referrer policy)."
           />
 
-          {isValidAvatarUrl(normalizedAvatar) && normalizedAvatar ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <img
-                src={normalizedAvatar}
-                alt={`${normalizedUsername || me.username} avatar preview`}
-                width={40}
-                height={40}
-                style={{
-                  borderRadius: "50%",
-                  objectFit: "cover",
-                  border: "1px solid var(--rs-border)",
-                }}
-              />
-              <span style={{ fontSize: 13, color: "var(--rs-text-muted)" }}>
-                Avatar preview
-              </span>
-            </div>
-          ) : null}
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <Avatar
+              username={normalizedUsername || me.username}
+              src={normalizedAvatar}
+              size={40}
+            />
+            <span style={{ fontSize: 13, color: "var(--rs-text-muted)" }}>
+              {normalizedAvatar && isValidHttpsAvatarUrl(normalizedAvatar)
+                ? "Avatar preview (falls back to initials if unreachable)"
+                : "Initials placeholder shown when avatar URL is unset or invalid"}
+            </span>
+          </div>
 
           {formError ? (
             <div className="rs-input-error" role="alert">

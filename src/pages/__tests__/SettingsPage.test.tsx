@@ -198,4 +198,32 @@ describe("SettingsPage (PR 3C)", () => {
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
     expect(window.localStorage.length).toBe(0);
   });
+
+  it("rejects non-HTTPS avatar URLs in Profile settings and falls back to initials when an image fails to load", async () => {
+    vi.spyOn(userApi, "getMeProfile").mockResolvedValue(FAKE_USER);
+    const updateSpy = vi.spyOn(userApi, "updateMeProfile");
+
+    renderSettings("/settings/profile");
+    const avatarInput = await screen.findByLabelText("Avatar URL");
+
+    // Empty avatar displays initials placeholder
+    expect(screen.getByLabelText("settings-dev avatar placeholder")).toBeTruthy();
+
+    // Non-HTTPS URL (http://) is rejected before API call
+    fireEvent.change(avatarInput, { target: { value: "http://insecure.example/a.png" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(
+      await screen.findByText(/Avatar URL must start with https:\/\//i)
+    ).toBeTruthy();
+    expect(updateSpy).not.toHaveBeenCalled();
+
+    // Valid HTTPS URL renders <img> with no-referrer, and falls back cleanly on onError
+    fireEvent.change(avatarInput, {
+      target: { value: "https://avatars.example.com/u/1.png" },
+    });
+    const img = screen.getByAltText("settings-dev avatar") as HTMLImageElement;
+    expect(img.getAttribute("referrerpolicy")).toBe("no-referrer");
+    fireEvent.error(img);
+    expect(screen.getByLabelText("settings-dev avatar placeholder")).toBeTruthy();
+  });
 });

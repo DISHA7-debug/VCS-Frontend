@@ -3,8 +3,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import brandLogo from "../assets/brand-logo.svg";
 import { useAuth } from "../hooks/useAuth";
 import { useAppTheme } from "../hooks/useTheme";
-import { useToast } from "../hooks/useToast";
-import { Button } from "./ui/Primitives";
+import { Badge, Button, Modal } from "./ui/Primitives";
 import "./appShell.css";
 
 interface NavItem {
@@ -17,14 +16,15 @@ interface NavItem {
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useAppTheme();
-  const toast = useToast();
   const navigate = useNavigate();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
+  const mobileDrawerRef = useRef<HTMLElement | null>(null);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
 
   const profilePath = user?.username ? `/${user.username}` : "/profile";
@@ -38,7 +38,20 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   ];
 
   useEffect(() => {
+    if (mobileOpen) {
+      const firstFocusable =
+        mobileDrawerRef.current?.querySelector<HTMLElement>("a, button");
+      firstFocusable?.focus();
+    }
+  }, [mobileOpen]);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((prev) => !prev);
+        return;
+      }
       if (event.key === "Escape") {
         if (mobileOpen) {
           setMobileOpen(false);
@@ -69,10 +82,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     navigate("/login");
   };
 
-  const handleSearchClick = () => {
-    toast.info("Command palette (Ctrl/Cmd+K) ships in PR 3E.");
-  };
-
   const closeMobile = () => setMobileOpen(false);
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -95,9 +104,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             className="rs-icon-btn rs-collapse-btn"
             aria-expanded={!collapsed}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={() => setCollapsed((prev) => !prev)}
           >
-            {collapsed ? "→" : "←"}
+            <span aria-hidden="true">{collapsed ? "→" : "←"}</span>
           </button>
         </div>
 
@@ -112,21 +122,33 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               end={item.end}
               className={linkClass}
               title={collapsed ? item.label : undefined}
+              aria-label={collapsed ? item.label : undefined}
             >
               <span className="rs-side-glyph" aria-hidden="true">
                 {item.shortLabel}
               </span>
-              {!collapsed ? <span>{item.label}</span> : null}
+              <span className={collapsed ? "rs-sr-only" : undefined}>{item.label}</span>
             </NavLink>
           ))}
         </nav>
 
         <div className="rs-sidebar-footer">
-          <Link to={profilePath} className="rs-side-link" title="Your profile">
+          <Link
+            to={profilePath}
+            className="rs-side-link"
+            title={
+              collapsed ? (user?.username ? `@${user.username}` : "Profile") : undefined
+            }
+            aria-label={
+              collapsed ? (user?.username ? `@${user.username}` : "Profile") : undefined
+            }
+          >
             <span className="rs-side-glyph" aria-hidden="true">
               @
             </span>
-            {!collapsed ? <span>{user?.username ?? "Account"}</span> : null}
+            <span className={collapsed ? "rs-sr-only" : undefined}>
+              {user?.username ?? "Account"}
+            </span>
           </Link>
         </div>
       </aside>
@@ -143,19 +165,19 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
               onClick={() => setMobileOpen((open) => !open)}
             >
-              {mobileOpen ? "✕" : "☰"}
+              <span aria-hidden="true">{mobileOpen ? "✕" : "☰"}</span>
             </button>
 
-            <Link to="/" className="rs-mobile-brand">
-              <img src={brandLogo} alt="RepoSphere" className="rs-brand-mark" />
+            <Link to="/" className="rs-mobile-brand" aria-label="RepoSphere home">
+              <img src={brandLogo} alt="" aria-hidden="true" className="rs-brand-mark" />
               <span className="rs-brand-name">RepoSphere</span>
             </Link>
 
             <button
               type="button"
               className="rs-search-trigger"
-              onClick={handleSearchClick}
-              aria-label="Open command search"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Open command search (Ctrl+K)"
             >
               <span className="rs-search-placeholder">Search repositories...</span>
               <kbd className="rs-kbd">Ctrl+K</kbd>
@@ -221,6 +243,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
         {mobileOpen ? (
           <nav
+            ref={mobileDrawerRef}
             id="rs-mobile-sidebar"
             className="rs-mobile-drawer"
             aria-label="Mobile workspace navigation"
@@ -251,6 +274,39 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           {children}
         </div>
       </div>
+
+      <Modal
+        open={searchOpen}
+        title="Command search coming in PR 3E"
+        onClose={() => setSearchOpen(false)}
+        footer={
+          <Button variant="primary" onClick={() => setSearchOpen(false)}>
+            Close
+          </Button>
+        }
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Badge variant="info">Preview</Badge>
+          <span style={{ fontSize: 13, color: "var(--rs-text-muted)" }}>
+            Full repository and quick-action search (Ctrl/Cmd+K) arrives in PR 3E.
+          </span>
+        </div>
+        <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+          {navItems.map((item) => (
+            <Link
+              key={`jump-${item.to}`}
+              to={item.to}
+              className="rs-side-link"
+              onClick={() => setSearchOpen(false)}
+            >
+              <span className="rs-side-glyph" aria-hidden="true">
+                {item.shortLabel}
+              </span>
+              <span>Go to {item.label}</span>
+            </Link>
+          ))}
+        </div>
+      </Modal>
     </div>
   );
 };

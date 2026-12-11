@@ -41,6 +41,15 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Verify production bundle excludes dev routes and external fonts
+        run: npm run check:prod-bundle
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Playwright preview E2E tests
+        run: npm run test:e2e
+
       - name: Production dependency audit
         run: npm audit --omit=dev --audit-level=high
 

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
 import { ProtectedRoute } from "../components/auth/ProtectedRoute";
@@ -7,12 +7,17 @@ import DashboardPage from "../pages/DashboardPage";
 import IssuesPage from "../pages/IssuesPage";
 import ProfilePage from "../pages/ProfilePage";
 import RepoDetailsPage from "../pages/RepoDetailsPage";
-import { StyleguidePage } from "../pages/StyleguidePage";
 import { ForgotPasswordPage } from "../pages/auth/ForgotPasswordPage";
 import { LoginPage } from "../pages/auth/LoginPage";
 import { RegisterPage } from "../pages/auth/RegisterPage";
 import { ResetPasswordPage } from "../pages/auth/ResetPasswordPage";
 import { VerifyEmailPage } from "../pages/auth/VerifyEmailPage";
+
+const DevStyleguidePage = import.meta.env.DEV
+  ? React.lazy(() =>
+      import("../pages/StyleguidePage").then((m) => ({ default: m.StyleguidePage }))
+    )
+  : null;
 
 const ComingSoonPage: React.FC<{ title: string; subtitle: string }> = ({
   title,
@@ -33,9 +38,16 @@ const ComingSoonPage: React.FC<{ title: string; subtitle: string }> = ({
 export const AppRoutes: React.FC = () => {
   return (
     <Routes>
-      {/* Dev-only design system showcase (excluded from production navigation and routes) */}
-      {import.meta.env.DEV ? (
-        <Route path="/styleguide" element={<StyleguidePage />} />
+      {/* Dev-only design system showcase (excluded from production navigation and build output) */}
+      {DevStyleguidePage ? (
+        <Route
+          path="/styleguide"
+          element={
+            <Suspense fallback={null}>
+              <DevStyleguidePage />
+            </Suspense>
+          }
+        />
       ) : null}
 
       {/* Public static auth routes */}

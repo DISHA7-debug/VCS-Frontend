@@ -2,9 +2,12 @@ import React, { Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
 import { ProtectedRoute } from "../components/auth/ProtectedRoute";
+import { useAuth } from "../hooks/useAuth";
 import CreateRepoPage from "../pages/CreateRepoPage";
 import DashboardPage from "../pages/DashboardPage";
+import { ExplorePage } from "../pages/ExplorePage";
 import IssuesPage from "../pages/IssuesPage";
+import { LandingPage } from "../pages/LandingPage";
 import ProfilePage from "../pages/ProfilePage";
 import RepoDetailsPage from "../pages/RepoDetailsPage";
 import { ForgotPasswordPage } from "../pages/auth/ForgotPasswordPage";
@@ -31,6 +34,23 @@ const ComingSoonPage: React.FC<{ title: string; subtitle: string }> = ({
   </AppShell>
 );
 
+const HomeRoute: React.FC = () => {
+  const { status } = useAuth();
+  if (status === "loading") {
+    return (
+      <div
+        className="rs-loading-screen"
+        role="status"
+        aria-live="polite"
+        aria-label="Restoring session"
+      >
+        Restoring session...
+      </div>
+    );
+  }
+  return status === "authenticated" ? <DashboardPage /> : <LandingPage />;
+};
+
 /**
  * Static routes are declared BEFORE dynamic `/:username` and `/:owner/:name`
  * routes so system/auth paths never collide with user or repository handles.
@@ -50,7 +70,9 @@ export const AppRoutes: React.FC = () => {
         />
       ) : null}
 
-      {/* Public static auth routes */}
+      {/* Public root & static auth/discovery routes */}
+      <Route path="/" element={<HomeRoute />} />
+      <Route path="/explore" element={<ExplorePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/auth" element={<Navigate to="/login" replace />} />
       <Route path="/register" element={<RegisterPage />} />
@@ -61,18 +83,8 @@ export const AppRoutes: React.FC = () => {
 
       {/* Protected static application routes */}
       <Route element={<ProtectedRoute />}>
-        <Route path="/" element={<DashboardPage />} />
         <Route path="/new" element={<CreateRepoPage />} />
         <Route path="/create" element={<Navigate to="/new" replace />} />
-        <Route
-          path="/explore"
-          element={
-            <ComingSoonPage
-              title="Explore"
-              subtitle="Public repository discovery and landing pages ship in PR 3B."
-            />
-          }
-        />
         <Route
           path="/settings/*"
           element={
@@ -85,12 +97,12 @@ export const AppRoutes: React.FC = () => {
         <Route path="/issues" element={<IssuesPage />} />
         <Route path="/repo/:id" element={<Navigate to="/" replace />} />
         <Route path="/profile" element={<ProfilePage />} />
-
-        {/* Dynamic user and repository routes (declared after static routes) */}
         <Route path="/:owner/:name/issues" element={<IssuesPage />} />
-        <Route path="/:owner/:name" element={<RepoDetailsPage />} />
-        <Route path="/:username" element={<ProfilePage />} />
       </Route>
+
+      {/* Publicly viewable repository & profile routes (private repos 404 via API) */}
+      <Route path="/:owner/:name" element={<RepoDetailsPage />} />
+      <Route path="/:username" element={<ProfilePage />} />
     </Routes>
   );
 };

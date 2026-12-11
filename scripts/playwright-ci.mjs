@@ -75,12 +75,19 @@ async function main() {
       await context.close();
     }
 
-    // 2. Zero horizontal overflow at 375px across public pages
+    // 2. Zero horizontal overflow at 375px across public pages (/, /explore, /login, /register, /forgot-password)
     {
       const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
       const page = await context.newPage();
+      await page.route("**/api/v1/repos*", async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ items: [], nextCursor: null }),
+        });
+      });
 
-      for (const route of ["/login", "/register", "/forgot-password"]) {
+      for (const route of ["/", "/explore", "/login", "/register", "/forgot-password"]) {
         await page.goto(`${BASE_URL}${route}`, { waitUntil: "networkidle" });
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth > window.innerWidth

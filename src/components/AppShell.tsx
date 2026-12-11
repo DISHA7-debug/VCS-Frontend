@@ -4,6 +4,7 @@ import brandLogo from "../assets/brand-logo.svg";
 import { useAuth } from "../hooks/useAuth";
 import { useAppTheme } from "../hooks/useTheme";
 import { Badge, Button, Modal } from "./ui/Primitives";
+import Navbar from "./Navbar";
 import "./appShell.css";
 
 interface NavItem {
@@ -308,5 +309,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </div>
       </Modal>
     </div>
+  );
+};
+
+export const AdaptiveShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
+  if (user) {
+    return <AppShell>{children}</AppShell>;
+  }
+  return (
+    <>
+      <Navbar />
+      {children}
+    </>
   );
 };

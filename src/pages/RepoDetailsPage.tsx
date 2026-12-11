@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import Navbar from "../components/Navbar";
+import { AppShell } from "../components/AppShell";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/StateViews";
 import {
   useCompareRefsQuery,
@@ -125,9 +125,7 @@ const RepoDetailsPage: React.FC = () => {
   };
 
   return (
-    <>
-      <Navbar />
-
+    <AppShell>
       <main className="rs-page">
         {repoQuery.isPending ? (
           <div className="rs-card">
@@ -866,7 +864,7 @@ const RepoDetailsPage: React.FC = () => {
           </div>
         ) : null}
       </main>
-    </>
+    </AppShell>
   );
 };
 

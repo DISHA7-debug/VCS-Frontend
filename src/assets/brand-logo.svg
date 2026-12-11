@@ -1,24 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <!-- nodes -->
-  <circle cx="18" cy="10" r="3" stroke="#238636" stroke-width="4"/>
-  <circle cx="46" cy="16" r="3" stroke="#238636" stroke-width="4"/>
-  <circle cx="18" cy="54" r="3" stroke="#238636" stroke-width="4"/>
-  <circle cx="46" cy="48" r="3" stroke="#238636" stroke-width="4"/>
-
-  <!-- circuit lines -->
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#131316" stroke="#2A2A30" stroke-width="2" />
   <path
-    d="M18 13 V32 Q18 36 22 38 L38 46 Q42 48 46 48"
-    stroke="#238636"
-    stroke-width="4"
+    d="M21 48 V16"
+    stroke="#EDEDF0"
+    stroke-width="6.5"
+    stroke-linecap="round"
+  />
+  <path
+    d="M21 17 H34 C42.5 17 46 21.5 46 27.5 C46 33.5 41 37 32 37 H21 M32 37 L45 48"
+    stroke="#F5A524"
+    stroke-width="6"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
-
-  <path
-    d="M46 19 V28 Q46 32 42 34 L28 42 Q24 44 18 44 V51"
-    stroke="#238636"
-    stroke-width="4"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
+  <circle cx="21" cy="17" r="4.5" fill="#F5A524" />
+  <circle cx="45" cy="48" r="4.5" fill="#3DDC97" />
 </svg>

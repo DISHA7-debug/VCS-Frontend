@@ -1,0 +1,181 @@
+/* RepoSphere Design Tokens & Accessibility Foundations (Dark-first + Mirrored Light) */
+
+:root {
+  --rs-font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Helvetica, Arial, sans-serif;
+  --rs-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, monospace;
+
+  --rs-radius-sm: 6px;
+  --rs-radius-md: 8px;
+  --rs-radius-lg: 12px;
+  --rs-radius-pill: 999px;
+
+  --rs-space-1: 4px;
+  --rs-space-2: 8px;
+  --rs-space-3: 12px;
+  --rs-space-4: 16px;
+  --rs-space-5: 20px;
+  --rs-space-6: 24px;
+  --rs-space-8: 32px;
+
+  --rs-transition-fast: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --rs-bg-canvas: #0b0b0d;
+  --rs-bg-surface: #131316;
+  --rs-bg-elevated: #1b1b1f;
+  --rs-bg-input: #0f0f12;
+
+  --rs-border: #2a2a30;
+  --rs-border-focus: #f5a524;
+  --rs-grid-line: rgba(237, 237, 240, 0.035);
+  --rs-corner-glow: rgba(245, 165, 36, 0.09);
+
+  --rs-text-primary: #ededf0;
+  --rs-text-muted: #9a9aa6;
+
+  --rs-accent: #f5a524;
+  --rs-accent-hover: #fbbf49;
+  --rs-accent-text: #1a1203;
+  --rs-accent-inline: #f5a524;
+
+  --rs-link: #f5a524;
+
+  --rs-badge-neutral-bg: #1b1b1f;
+  --rs-badge-neutral-border: #2a2a30;
+  --rs-badge-neutral-text: #d4d4dc;
+
+  --rs-badge-info-bg: #261b08;
+  --rs-badge-info-border: #784f0d;
+  --rs-badge-info-text: #f5a524;
+
+  --rs-badge-success-bg: #0c261b;
+  --rs-badge-success-border: #1d6b4a;
+  --rs-badge-success-text: #3ddc97;
+
+  --rs-badge-warning-bg: #291d07;
+  --rs-badge-warning-border: #8a5b0c;
+  --rs-badge-warning-text: #fbbf49;
+
+  --rs-badge-danger-bg: #2d1316;
+  --rs-badge-danger-border: #8a2c33;
+  --rs-badge-danger-text: #ff8787;
+
+  --rs-danger-bg: #2d1316;
+  --rs-danger-border: #8a2c33;
+  --rs-danger-text: #ff8787;
+  --rs-danger-solid: #b91c1c;
+  --rs-danger-solid-text: #ffffff;
+
+  --rs-success-bg: #0c261b;
+  --rs-success-border: #1d6b4a;
+  --rs-success-text: #3ddc97;
+
+  --rs-diff-add-bg: #0c261b;
+  --rs-diff-add-text: #3ddc97;
+  --rs-diff-del-bg: #2d1316;
+  --rs-diff-del-text: #ff8787;
+
+  --rs-skeleton: rgba(154, 154, 166, 0.16);
+  --rs-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --rs-bg-canvas: #faf9f7;
+  --rs-bg-surface: #ffffff;
+  --rs-bg-elevated: #f3f1ee;
+  --rs-bg-input: #ffffff;
+
+  --rs-border: #e4e1dc;
+  --rs-border-focus: #9a4208;
+  --rs-grid-line: rgba(24, 24, 27, 0.04);
+  --rs-corner-glow: rgba(245, 165, 36, 0.1);
+
+  --rs-text-primary: #18181b;
+  --rs-text-muted: #5f5f6b;
+
+  --rs-accent: #f5a524;
+  --rs-accent-hover: #e5940f;
+  --rs-accent-text: #1a1203;
+  --rs-accent-inline: #9a4208;
+
+  --rs-link: #9a4208;
+
+  --rs-badge-neutral-bg: #f3f1ee;
+  --rs-badge-neutral-border: #e4e1dc;
+  --rs-badge-neutral-text: #3f3f46;
+
+  --rs-badge-info-bg: #fef3c7;
+  --rs-badge-info-border: #f59e0b;
+  --rs-badge-info-text: #92400e;
+
+  --rs-badge-success-bg: #ecfdf5;
+  --rs-badge-success-border: #86efac;
+  --rs-badge-success-text: #15803d;
+
+  --rs-badge-warning-bg: #fef3c7;
+  --rs-badge-warning-border: #f59e0b;
+  --rs-badge-warning-text: #92400e;
+
+  --rs-badge-danger-bg: #fef2f2;
+  --rs-badge-danger-border: #fca5a5;
+  --rs-badge-danger-text: #b91c1c;
+
+  --rs-danger-bg: #fef2f2;
+  --rs-danger-border: #fca5a5;
+  --rs-danger-text: #b91c1c;
+  --rs-danger-solid: #b91c1c;
+  --rs-danger-solid-text: #ffffff;
+
+  --rs-success-bg: #ecfdf5;
+  --rs-success-border: #86efac;
+  --rs-success-text: #15803d;
+
+  --rs-diff-add-bg: #dcfce7;
+  --rs-diff-add-text: #15803d;
+  --rs-diff-del-bg: #fee2e2;
+  --rs-diff-del-text: #b91c1c;
+
+  --rs-skeleton: rgba(95, 95, 107, 0.14);
+  --rs-shadow: 0 10px 24px rgba(24, 24, 27, 0.08);
+}
+
+:focus-visible {
+  outline: 2px solid var(--rs-border-focus);
+  outline-offset: 2px;
+}
+
+.rs-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 10001;
+  padding: 10px 14px;
+  border-radius: var(--rs-radius-md);
+  background: var(--rs-accent);
+  color: var(--rs-accent-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.rs-skip-link:focus {
+  left: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

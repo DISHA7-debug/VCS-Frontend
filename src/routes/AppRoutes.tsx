@@ -1,12 +1,13 @@
 import React from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import Navbar from "../components/Navbar";
+import { AppShell } from "../components/AppShell";
 import { ProtectedRoute } from "../components/auth/ProtectedRoute";
 import CreateRepoPage from "../pages/CreateRepoPage";
 import DashboardPage from "../pages/DashboardPage";
 import IssuesPage from "../pages/IssuesPage";
 import ProfilePage from "../pages/ProfilePage";
 import RepoDetailsPage from "../pages/RepoDetailsPage";
+import { StyleguidePage } from "../pages/StyleguidePage";
 import { ForgotPasswordPage } from "../pages/auth/ForgotPasswordPage";
 import { LoginPage } from "../pages/auth/LoginPage";
 import { RegisterPage } from "../pages/auth/RegisterPage";
@@ -17,13 +18,12 @@ const ComingSoonPage: React.FC<{ title: string; subtitle: string }> = ({
   title,
   subtitle,
 }) => (
-  <>
-    <Navbar />
+  <AppShell>
     <main className="rs-page" style={{ maxWidth: 720 }}>
       <h1>{title}</h1>
       <p style={{ color: "var(--rs-text-muted)" }}>{subtitle}</p>
     </main>
-  </>
+  </AppShell>
 );
 
 /**
@@ -33,6 +33,11 @@ const ComingSoonPage: React.FC<{ title: string; subtitle: string }> = ({
 export const AppRoutes: React.FC = () => {
   return (
     <Routes>
+      {/* Dev-only design system showcase (excluded from production navigation and routes) */}
+      {import.meta.env.DEV ? (
+        <Route path="/styleguide" element={<StyleguidePage />} />
+      ) : null}
+
       {/* Public static auth routes */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/auth" element={<Navigate to="/login" replace />} />
@@ -52,7 +57,7 @@ export const AppRoutes: React.FC = () => {
           element={
             <ComingSoonPage
               title="Explore"
-              subtitle="Dedicated public explore filters are scheduled for upcoming frontend PRs."
+              subtitle="Public repository discovery and landing pages ship in PR 3B."
             />
           }
         />
@@ -61,7 +66,7 @@ export const AppRoutes: React.FC = () => {
           element={
             <ComingSoonPage
               title="Settings"
-              subtitle="Profile, active sessions, and personal access token controls are scheduled for PR 3."
+              subtitle="Profile, active sessions, and personal access token controls ship in PR 3C."
             />
           }
         />

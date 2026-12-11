@@ -1,4 +1,5 @@
 import React from "react";
+import { Button, Card } from "./Primitives";
 
 export const SkeletonLine: React.FC<{
   width?: string;
@@ -22,6 +23,21 @@ export const SkeletonList: React.FC<{
   </div>
 );
 
+export const SkeletonCard: React.FC<{
+  rows?: number;
+  label?: string;
+}> = ({ rows = 3, label = "Loading card" }) => (
+  <Card role="status" aria-label={label}>
+    <SkeletonLine height={20} width="45%" />
+    <div style={{ height: 12 }} />
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {Array.from({ length: rows }).map((_, index) => (
+        <SkeletonLine key={index} height={18} width={index % 2 === 0 ? "100%" : "82%"} />
+      ))}
+    </div>
+  </Card>
+);
+
 export const ErrorState: React.FC<{
   title?: string;
   message: string;
@@ -39,9 +55,9 @@ export const ErrorState: React.FC<{
     <p style={{ margin: "0 0 6px", fontWeight: 700 }}>{title}</p>
     <p style={{ margin: "0 0 12px", fontSize: 14 }}>{message}</p>
     {onRetry ? (
-      <button type="button" className="rs-btn" onClick={onRetry}>
+      <Button size="sm" onClick={onRetry}>
         Retry
-      </button>
+      </Button>
     ) : null}
   </div>
 );
@@ -51,7 +67,7 @@ export const EmptyState: React.FC<{
   description?: string;
   action?: React.ReactNode;
 }> = ({ title, description, action }) => (
-  <div className="rs-card" style={{ textAlign: "center", padding: 28 }}>
+  <Card style={{ textAlign: "center", padding: 28 }}>
     <p style={{ margin: "0 0 6px", fontWeight: 700 }}>{title}</p>
     {description ? (
       <p style={{ margin: "0 0 14px", color: "var(--rs-text-muted)", fontSize: 14 }}>
@@ -59,5 +75,23 @@ export const EmptyState: React.FC<{
       </p>
     ) : null}
     {action ?? null}
-  </div>
+  </Card>
+);
+
+export const NotFoundState: React.FC<{
+  title?: string;
+  description?: string;
+  action?: React.ReactNode;
+}> = ({
+  title = "Page not found",
+  description = "The resource you requested does not exist or you do not have permission to view it.",
+  action,
+}) => (
+  <Card style={{ textAlign: "center", padding: 32 }}>
+    <p style={{ margin: "0 0 8px", fontSize: 18, fontWeight: 700 }}>{title}</p>
+    <p style={{ margin: "0 0 16px", color: "var(--rs-text-muted)", fontSize: 14 }}>
+      {description}
+    </p>
+    {action ?? null}
+  </Card>
 );

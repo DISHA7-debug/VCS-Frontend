@@ -82,6 +82,18 @@ export const AppRoutes: React.FC = () => {
       </Route>
 
       {/* Publicly viewable repository & profile routes (private repos 404 via API) */}
+      <Route
+        path="/:owner/:name/commits"
+        element={<RepoDetailsPage initialTab="commits" />}
+      />
+      <Route
+        path="/:owner/:name/commits/:hash"
+        element={<RepoDetailsPage initialTab="commits" />}
+      />
+      <Route
+        path="/:owner/:name/compare/:range"
+        element={<RepoDetailsPage initialTab="compare" />}
+      />
       <Route path="/:owner/:name" element={<RepoDetailsPage />} />
       <Route path="/:username" element={<ProfilePage />} />
     </Routes>

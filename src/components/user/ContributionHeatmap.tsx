@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import HeatMap from "@uiw/react-heat-map";
 import { useAppTheme } from "../../hooks/useTheme";
 import type { ActivityDayDto } from "../../types/api";
@@ -19,6 +19,9 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = ({
   from,
 }) => {
   const { theme } = useAppTheme();
+  const [hoveredCell, setHoveredCell] = useState<{ date: string; count: number } | null>(
+    null
+  );
 
   const values = useMemo(
     () =>
@@ -29,24 +32,23 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = ({
     [items]
   );
 
-  const panelColors = useMemo(
+  const palette = useMemo(
     () =>
       theme === "dark"
-        ? {
-            0: "#1e293b",
-            1: "#0e4429",
-            4: "#006d32",
-            8: "#26a641",
-            12: "#39d353",
-          }
-        : {
-            0: "#e2e8f0",
-            1: "#9be9a8",
-            4: "#40c463",
-            8: "#30a14e",
-            12: "#216e39",
-          },
+        ? ["#1b1b1f", "#0e4429", "#166534", "#22a559", "#3ddc97"]
+        : ["#ebedf0", "#bbf7d0", "#4ade80", "#16a34a", "#15803d"],
     [theme]
+  );
+
+  const panelColors = useMemo(
+    () => ({
+      0: palette[0]!,
+      1: palette[1]!,
+      4: palette[2]!,
+      8: palette[3]!,
+      12: palette[4]!,
+    }),
+    [palette]
   );
 
   const startDate = useMemo(() => {
@@ -56,20 +58,25 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = ({
 
   return (
     <div className="rs-card">
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          justifyContent: "space-between",
-          alignItems: "baseline",
-          gap: 8,
-          marginBottom: 14,
-        }}
-      >
-        <h2 style={{ margin: 0, fontSize: 18 }}>Contribution activity</h2>
-        <span style={{ color: "var(--rs-text-muted)", fontSize: 13 }}>
-          {totalCommits} {totalCommits === 1 ? "commit" : "commits"} in window
-        </span>
+      <div className="rs-heatmap-header">
+        <div>
+          <div className="rs-mono-label" style={{ marginBottom: 4 }}>
+            Activity (UTC)
+          </div>
+          <h2 style={{ margin: 0, fontSize: 18 }}>Contribution activity</h2>
+        </div>
+
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+          {hoveredCell ? (
+            <span className="rs-badge rs-badge-info rs-mono">
+              {hoveredCell.date}: {hoveredCell.count}{" "}
+              {hoveredCell.count === 1 ? "commit" : "commits"}
+            </span>
+          ) : null}
+          <span style={{ color: "var(--rs-text-muted)", fontSize: 13 }}>
+            {totalCommits} {totalCommits === 1 ? "commit" : "commits"} in window
+          </span>
+        </div>
       </div>
 
       <div style={{ width: "100%", overflowX: "auto" }}>
@@ -80,11 +87,42 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = ({
           space={3}
           width={720}
           style={{
-            color: theme === "dark" ? "#94a3b8" : "#475569",
+            color: theme === "dark" ? "#9a9aa6" : "#5f5f6b",
           }}
           panelColors={panelColors}
           weekLabels={["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]}
+          rectRender={(props, data) => {
+            const { key: _ignoredKey, ...safeRectProps } =
+              props as React.SVGProps<SVGRectElement> & { key?: React.Key };
+            const cellCount = data.count ?? 0;
+            const dateLabel = data.date || "";
+            return (
+              <rect
+                key={`${dateLabel}-${safeRectProps.x}-${safeRectProps.y}`}
+                {...safeRectProps}
+                onMouseEnter={() => setHoveredCell({ date: dateLabel, count: cellCount })}
+                onMouseLeave={() => setHoveredCell(null)}
+              >
+                <title>
+                  {dateLabel}: {cellCount} {cellCount === 1 ? "commit" : "commits"}
+                </title>
+              </rect>
+            );
+          }}
         />
+      </div>
+
+      <div className="rs-heatmap-legend" aria-label="Contribution intensity scale">
+        <span>Less</span>
+        {palette.map((swatch, idx) => (
+          <span
+            key={idx}
+            className="rs-heatmap-swatch"
+            style={{ backgroundColor: swatch }}
+            aria-hidden="true"
+          />
+        ))}
+        <span>More</span>
       </div>
     </div>
   );

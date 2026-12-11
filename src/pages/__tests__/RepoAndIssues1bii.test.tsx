@@ -118,8 +118,16 @@ describe("PR 1b-ii RepoDetailsPage and IssuesPage", () => {
     fireEvent.click(fileBtn);
 
     expect(
-      await screen.findByText("<script>window.__injected=1</script>Hello RepoSphere")
+      await screen.findByText(
+        (_content, element) =>
+          element?.tagName === "CODE" &&
+          element.textContent === "<script>window.__injected=1</script>Hello RepoSphere"
+      )
     ).toBeInTheDocument();
+    expect(container.querySelector("script")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(await screen.findByText(/Hello RepoSphere/)).toBeInTheDocument();
     expect(container.querySelector("script")).toBeNull();
 
     fireEvent.click(screen.getByRole("tab", { name: "Pull Requests" }));
@@ -402,5 +410,115 @@ describe("PR 1b-ii RepoDetailsPage and IssuesPage", () => {
         "Only repository owners or write collaborators can delete issues"
       )
     ).toBeInTheDocument();
+  });
+
+  it("shows copyable CLI setup commands on empty repository, renders sanitized README, and warns on truncated diffs", async () => {
+    vi.spyOn(repoApi, "getRepo").mockResolvedValue({
+      id: "r3",
+      name: "fresh-repo",
+      description: "New project",
+      visibility: "public",
+      defaultBranch: "main",
+      topics: [],
+      starCount: 0,
+      openIssueCount: 0,
+      sizeBytes: 0,
+      pushedAt: null,
+      owner: { id: "u1", username: "alice" },
+    });
+    vi.spyOn(repoApi, "listRepoBranches").mockResolvedValue({ items: [] });
+
+    renderWithRoute(<RepoDetailsPage />, "/alice/fresh-repo", "/:owner/:name");
+
+    expect(await screen.findByText("Empty repository")).toBeInTheDocument();
+    expect(
+      screen.getByText(/reposphere init --remote .*\/alice\/fresh-repo --branch main/)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/reposphere push/)).toBeInTheDocument();
+  });
+
+  it("renders sanitized README without executing raw HTML and warns on truncated diffs", async () => {
+    vi.spyOn(repoApi, "getRepo").mockResolvedValue({
+      id: "r4",
+      name: "docs-repo",
+      description: "Docs",
+      visibility: "public",
+      defaultBranch: "main",
+      topics: [],
+      starCount: 0,
+      openIssueCount: 0,
+      sizeBytes: 100,
+      pushedAt: null,
+      owner: { id: "u1", username: "alice" },
+    });
+    vi.spyOn(repoApi, "listRepoBranches").mockResolvedValue({
+      items: [{ name: "main", head: "a".repeat(64), protected: false }],
+    });
+    vi.spyOn(repoApi, "readRepoTree").mockResolvedValue({
+      ref: "main",
+      commitHash: "a".repeat(64),
+      treeHash: "b".repeat(64),
+      path: "",
+      entries: [{ type: "blob", name: "README.md", path: "README.md", size: 80 }],
+    });
+    vi.spyOn(repoApi, "readRepoBlob").mockResolvedValue({
+      ref: "main",
+      commitHash: "a".repeat(64),
+      path: "README.md",
+      filename: "README.md",
+      blob: "c".repeat(64),
+      size: 80,
+      mode: "inline",
+      binary: false,
+      content:
+        '# Safe Heading\n\n<img src=x onerror="alert(1)" />\n\n[Click](javascript:alert(1))',
+    });
+    vi.spyOn(repoApi, "listRepoCommits").mockResolvedValue({
+      branch: "main",
+      items: [],
+      nextCursor: null,
+    });
+    vi.spyOn(repoApi, "compareRepoRefs").mockResolvedValue({
+      baseCommit: { hash: "a".repeat(64), treeHash: "b".repeat(64), message: "Base" },
+      headCommit: { hash: "c".repeat(64), treeHash: "d".repeat(64), message: "Head" },
+      added: [],
+      removed: [],
+      modified: [
+        {
+          path: "large.bundle.js",
+          oldBlob: "1".repeat(64),
+          newBlob: "2".repeat(64),
+          oldMode: "100644",
+          newMode: "100644",
+          oldSize: 1024,
+          newSize: 2_000_000,
+          binary: false,
+          truncated: true,
+          additions: 0,
+          deletions: 0,
+          lines: [],
+        },
+      ],
+    });
+
+    const { container } = renderWithRoute(
+      <RepoDetailsPage />,
+      "/alice/docs-repo",
+      "/:owner/:name"
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Safe Heading" })
+    ).toBeInTheDocument();
+    expect(container.querySelector("img[onerror]")).toBeNull();
+    expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Compare" }));
+    fireEvent.change(screen.getByLabelText("Compare range (<base>...<head>)"), {
+      target: { value: "a".repeat(64) + "..." + "c".repeat(64) },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+
+    expect(await screen.findByText(/hit the backend diff cap/i)).toBeInTheDocument();
   });
 });

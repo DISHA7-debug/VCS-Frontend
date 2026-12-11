@@ -160,6 +160,12 @@ src/
 ```
 ---
 
+## 📄 License
+
+Licensed under the [MIT License](./LICENSE).
+
+---
+
 ## 👩‍💻 Author
 
 **Disha Chopra**  

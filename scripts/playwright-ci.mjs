@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { resolve } from "node:path";
 import { chromium } from "playwright";
 
 const PORT = 4173;
@@ -25,18 +26,17 @@ function assert(condition, message) {
 }
 
 async function main() {
+  const viteBin = resolve(process.cwd(), "node_modules/vite/bin/vite.js");
   const previewProc = spawn(
-    "npx",
-    ["vite", "preview", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"],
+    process.execPath,
+    [viteBin, "preview", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"],
     {
       cwd: process.cwd(),
-      stdio: "pipe",
+      stdio: "ignore",
+      detached: true,
     }
   );
-
-  const logs = [];
-  previewProc.stdout.on("data", (d) => logs.push(d.toString()));
-  previewProc.stderr.on("data", (d) => logs.push(d.toString()));
+  previewProc.unref();
 
   let browser;
   try {
@@ -176,11 +176,21 @@ async function main() {
     console.log("Playwright built-preview CI checks passed.");
   } finally {
     if (browser) await browser.close();
-    previewProc.kill("SIGTERM");
+    if (previewProc.pid) {
+      try {
+        process.kill(-previewProc.pid, "SIGKILL");
+      } catch {
+        previewProc.kill("SIGKILL");
+      }
+    }
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main()
+  .then(() => {
+    process.exit(0);
+  })
+  .catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });

@@ -8,6 +8,7 @@ import {
   Select,
   Textarea,
 } from "../components/ui/Primitives";
+import { BrandLockup } from "../components/ui/BrandLockup";
 import {
   EmptyState,
   ErrorState,
@@ -18,9 +19,6 @@ import Navbar from "../components/Navbar";
 import { useAppTheme } from "../hooks/useTheme";
 import { useToast } from "../hooks/useToast";
 import { usePageMeta } from "../lib/pageMeta";
-import concept1 from "../assets/logos/concept1-branch-monogram.svg";
-import concept2 from "../assets/logos/concept2-hash-cube.svg";
-import concept3 from "../assets/logos/concept3-sphere-orbit.svg";
 
 const SAMPLE_TOKENS = [
   { name: "Canvas", cssVar: "--rs-bg-canvas" },
@@ -98,7 +96,7 @@ export const StyleguidePage: React.FC = () => {
 
       <Card>
         <div className="rs-mono-label" style={{ marginBottom: 10 }}>
-          Buttons &amp; Pills
+          Buttons &amp; Status Pills (explicit labels + +/- symbols)
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
           <Button variant="primary">Primary Action</Button>
@@ -108,10 +106,10 @@ export const StyleguidePage: React.FC = () => {
           <Button disabled>Disabled</Button>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          <Badge variant="neutral">main</Badge>
-          <Badge variant="info">public</Badge>
+          <Badge variant="neutral">Branch: main</Badge>
+          <Badge variant="info">Public</Badge>
           <Badge variant="success">+42 added</Badge>
-          <Badge variant="warning">dirty</Badge>
+          <Badge variant="warning">Unsaved changes</Badge>
           <Badge variant="danger">-11 removed</Badge>
         </div>
       </Card>
@@ -222,23 +220,22 @@ export const StyleguidePage: React.FC = () => {
         </div>
 
         <Card>
-          <div className="rs-mono-label" style={{ marginBottom: 10 }}>
-            Logo Concepts (16px / 32px / 48px)
+          <div className="rs-mono-label" style={{ marginBottom: 12 }}>
+            Approved Logo (Branch Monogram) • Color, Mono &amp; Horizontal Lockup Clear
+            Space
           </div>
           <div
-            style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "center" }}
+            style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "center" }}
           >
-            {[
-              ["1. Branch Monogram (Default)", concept1],
-              ["2. Hash Cube", concept2],
-              ["3. Sphere & Orbit", concept3],
-            ].map(([label, src]) => (
-              <div key={label} style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <img src={src} alt={label} width={40} height={40} />
-                <img src={src} alt="" width={16} height={16} />
-                <span style={{ fontSize: 13, fontWeight: 600 }}>{label}</span>
-              </div>
-            ))}
+            <div style={{ padding: 12, borderRadius: 8, background: "#131316" }}>
+              <BrandLockup variant="color" size="md" showClearSpaceGuide />
+            </div>
+            <div style={{ padding: 12, borderRadius: 8, background: "#0B0B0D" }}>
+              <BrandLockup variant="mono-white" size="md" showClearSpaceGuide />
+            </div>
+            <div style={{ padding: 12, borderRadius: 8, background: "#FAF9F7" }}>
+              <BrandLockup variant="mono-black" size="md" showClearSpaceGuide />
+            </div>
           </div>
         </Card>
 

@@ -19,10 +19,13 @@
   - Background faint grid + soft corner amber glow implemented purely with CSS (`prefers-reduced-motion: reduce` respected; zero JS visual effect libraries).
   - Transitions `150–200ms`.
 
-## 2. Logo Concepts (Reviewed in PR 3A)
-1. **Branch Monogram (Default):** [`concept1-branch-monogram.svg`](../src/assets/logos/concept1-branch-monogram.svg) — an `R` formed from a bold vertical stem with a branching amber arc and two commit nodes.
-2. **Hash Cube:** [`concept2-hash-cube.svg`](../src/assets/logos/concept2-hash-cube.svg) — an isometric cube of three rhombi with one amber face.
-3. **Sphere & Orbit:** [`concept3-sphere-orbit.svg`](../src/assets/logos/concept3-sphere-orbit.svg) — a crisp circle with a diagonal amber arc and commit node.
+## 2. Approved Logo & Brand Lockup
+- **Chosen Emblem:** **Concept 1 — Branch Monogram** ([`brand-logo.svg`](../src/assets/brand-logo.svg)) — an `R` formed from a bold vertical stem, branching `#F5A524` arc, and two commit nodes (`#F5A524` / `#3DDC97`). Concepts 2 and 3 remain archived solely in [`docs/logos/`](./logos/) and are excluded from the application bundle.
+- **16px Legibility Rule:** Within the `64x64` viewBox, the vertical stem uses `8.5` stroke width (`2.125px` at `16px`) and the branching arc uses `8.0` stroke width (`2.0px` at `16px`), keeping every stroke at least `2px` wide in both light and dark browser tabs.
+- **Monochrome Variants:**
+  - White monochrome ([`brand-logo-mono-white.svg`](../src/assets/brand-logo-mono-white.svg)) for dark backgrounds and watermarks.
+  - Black monochrome ([`brand-logo-mono-black.svg`](../src/assets/brand-logo-mono-black.svg)) for light print/backgrounds.
+- **Horizontal Lockup & Clear-Space Rules:** [`BrandLockup`](../src/components/ui/BrandLockup.tsx) pairs the emblem with `"RepoSphere"` in `Inter 600` (`-0.02em` tracking). Maintain minimum clear space of **`0.5x` emblem height** around all four sides of the lockup (`>= 14px` clear margin at `28px` mark size), and never render the standalone mark below `16px` or the lockup below `24px` height.
 
 ## 3. Inspiration References (Original SVG / Layout Interpretation Only)
 Visual direction draws structural inspiration (never copying assets, imagery, copy, or brand names) from:

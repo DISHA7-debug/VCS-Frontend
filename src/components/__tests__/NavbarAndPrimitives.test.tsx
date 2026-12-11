@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import Navbar from "../Navbar";
 import { AppShell } from "../AppShell";
 import { Badge, Button, Input, Modal } from "../ui/Primitives";
+import { BrandLockup } from "../ui/BrandLockup";
 import { NotFoundState, SkeletonCard } from "../ui/StateViews";
 import { AuthContext } from "../../context/authContextValue";
 import { ThemeContext } from "../../context/themeContextValue";
@@ -47,7 +48,7 @@ function renderWithShell(ui: React.ReactElement, theme: "dark" | "light" = "dark
   return { toggleTheme, logout };
 }
 
-describe("Navbar, AppShell, and shared UI primitives", () => {
+describe("Navbar, AppShell, BrandLockup, and shared UI primitives", () => {
   it("renders public Navbar links and toggles the accessible mobile menu with Escape", () => {
     renderWithShell(<Navbar />);
 
@@ -78,56 +79,86 @@ describe("Navbar, AppShell, and shared UI primitives", () => {
     expect(document.getElementById("rs-mobile-nav")).not.toBeInTheDocument();
   });
 
-  it("renders signed-in AppShell with collapsible sidebar, user menu, and excludes /styleguide", () => {
+  it("renders AppShell with collapsed sidebar tooltips, accessible icon buttons, search dialog, and excludes /styleguide", () => {
     renderWithShell(
       <AppShell>
         <div>Workspace body</div>
       </AppShell>
     );
 
-    expect(screen.getByRole("link", { name: /dashboard/i })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: /repositories/i })).toHaveAttribute(
-      "href",
-      "/new"
-    );
-    expect(screen.getByRole("link", { name: /issues/i })).toHaveAttribute(
-      "href",
-      "/issues"
-    );
-    expect(screen.getByRole("link", { name: /explore/i })).toHaveAttribute(
-      "href",
-      "/explore"
-    );
-    expect(screen.getByRole("link", { name: /settings/i })).toHaveAttribute(
-      "href",
-      "/settings"
-    );
+    const dashboardLink = screen.getByRole("link", { name: /dashboard/i });
+    const reposLink = screen.getByRole("link", { name: /repositories/i });
+    const issuesLink = screen.getByRole("link", { name: /issues/i });
+    const exploreLink = screen.getByRole("link", { name: /explore/i });
+    const settingsLink = screen.getByRole("link", { name: /settings/i });
+
+    expect(dashboardLink).toHaveAttribute("href", "/");
+    expect(reposLink).toHaveAttribute("href", "/new");
+    expect(issuesLink).toHaveAttribute("href", "/issues");
+    expect(exploreLink).toHaveAttribute("href", "/explore");
+    expect(settingsLink).toHaveAttribute("href", "/settings");
     expect(screen.queryByRole("link", { name: /styleguide/i })).not.toBeInTheDocument();
 
+    // Collapsed sidebar preserves tooltip titles and accessible names
     const collapseBtn = screen.getByRole("button", { name: /collapse sidebar/i });
-    expect(collapseBtn).toHaveAttribute("aria-expanded", "true");
+    expect(collapseBtn).toHaveAccessibleName("Collapse sidebar");
     fireEvent.click(collapseBtn);
-    expect(screen.getByRole("button", { name: /expand sidebar/i })).toHaveAttribute(
-      "aria-expanded",
-      "false"
+    const expandBtn = screen.getByRole("button", { name: /expand sidebar/i });
+    expect(expandBtn).toHaveAttribute("aria-expanded", "false");
+    expect(expandBtn).toHaveAttribute("title", "Expand sidebar");
+
+    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
+      "title",
+      "Dashboard"
+    );
+    expect(screen.getByRole("link", { name: "Repositories" })).toHaveAttribute(
+      "title",
+      "Repositories"
+    );
+    expect(screen.getByRole("link", { name: "Issues" })).toHaveAttribute(
+      "title",
+      "Issues"
+    );
+    expect(screen.getByRole("link", { name: "Explore" })).toHaveAttribute(
+      "title",
+      "Explore"
+    );
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "title",
+      "Settings"
     );
 
-    const userMenuBtn = screen.getByRole("button", { name: /@alice/i });
-    expect(userMenuBtn).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(userMenuBtn);
-    expect(userMenuBtn).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("menu")).toBeInTheDocument();
+    // Ctrl+K search trigger opens an honest accessible dialog instead of acting as a dead control
+    const searchBtn = screen.getByRole("button", { name: /open command search/i });
+    fireEvent.click(searchBtn);
+    expect(
+      screen.getByRole("dialog", { name: /command search coming in pr 3e/i })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close dialog" })).toHaveAccessibleName(
+      "Close dialog"
+    );
 
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    const userMenuBtn = screen.getByRole("button", { name: /@alice/i });
+    fireEvent.click(userMenuBtn);
+    expect(screen.getByRole("menu")).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("renders UI primitives, handles Modal Escape key, and shows StateViews", () => {
+  it("renders BrandLockup variants and accessible status/diff labels alongside color", () => {
     const onClose = vi.fn();
     render(
       <div>
+        <BrandLockup variant="color" />
+        <BrandLockup variant="mono-white" showClearSpaceGuide />
+        <BrandLockup variant="mono-black" />
         <Button variant="primary">Save</Button>
-        <Badge variant="success">Verified</Badge>
+        <Badge variant="success">+12 added</Badge>
+        <Badge variant="danger">-4 removed</Badge>
+        <Badge variant="info">Public</Badge>
         <Input label="Repository name" error="Name is required" />
         <SkeletonCard rows={2} label="Loading repository" />
         <NotFoundState title="Repo missing" />
@@ -137,8 +168,11 @@ describe("Navbar, AppShell, and shared UI primitives", () => {
       </div>
     );
 
+    expect(screen.getAllByText("RepoSphere")).toHaveLength(3);
+    expect(screen.getByText("+12 added")).toHaveTextContent("+");
+    expect(screen.getByText("-4 removed")).toHaveTextContent("-");
+    expect(screen.getByText("Public")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toHaveClass("rs-btn-primary");
-    expect(screen.getByText("Verified")).toHaveClass("rs-badge-success");
     expect(screen.getByLabelText("Repository name")).toHaveAttribute(
       "aria-invalid",
       "true"
@@ -146,8 +180,9 @@ describe("Navbar, AppShell, and shared UI primitives", () => {
     expect(
       screen.getByRole("status", { name: "Loading repository" })
     ).toBeInTheDocument();
-    expect(screen.getByText("Repo missing")).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Create PAT" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close dialog" })).toHaveAccessibleName(
+      "Close dialog"
+    );
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);

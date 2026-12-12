@@ -11,6 +11,10 @@ import type {
 
 export type DiffFileStatus = "A" | "M" | "D";
 
+const AUTO_COLLAPSE_LINE_THRESHOLD = 250;
+const AUTO_COLLAPSE_BYTE_THRESHOLD = 64 * 1024;
+const DIFF_PAGE_SIZE = 200;
+
 export interface NormalizedDiffFile {
   id: string;
   status: DiffFileStatus;
@@ -111,6 +115,14 @@ function buildNumberedRows(lines: CompareDiffLineDto[]): NumberedDiffRow[] {
   });
 }
 
+function shouldAutoCollapse(file: NormalizedDiffFile): boolean {
+  const byteSize = file.newSize ?? file.size ?? 0;
+  return (
+    file.lines.length > AUTO_COLLAPSE_LINE_THRESHOLD ||
+    byteSize > AUTO_COLLAPSE_BYTE_THRESHOLD
+  );
+}
+
 function statusBadgeMeta(status: DiffFileStatus): {
   variant: "success" | "info" | "danger";
   text: string;
@@ -132,8 +144,8 @@ interface DiffViewerProps {
 
 /**
  * Commit & ref comparison viewer featuring computed summary chips, changed-file
- * sidebar with A/M/D status pills, collapsible file cards, dual line-number gutters,
- * color-blind-safe +/- prefixes, and backend diff-cap truncation notices.
+ * sidebar with A/M/D status pills, auto-collapsing large files, incremental diff-line
+ * pagination (200 lines/chunk), dual line-number gutters, and +/- text prefixes.
  */
 export const DiffViewer: React.FC<DiffViewerProps> = ({
   title,
@@ -145,7 +157,8 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
   onCompareParent,
 }) => {
   const toast = useToast();
-  const [collapsedFiles, setCollapsedFiles] = useState<Record<string, boolean>>({});
+  const [collapseOverrides, setCollapseOverrides] = useState<Record<string, boolean>>({});
+  const [visibleLineCaps, setVisibleLineCaps] = useState<Record<string, number>>({});
   const [copiedHash, setCopiedHash] = useState(false);
 
   const files = useMemo<NormalizedDiffFile[]>(() => {
@@ -196,8 +209,16 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
     };
   }, [files]);
 
-  const toggleFile = (id: string) => {
-    setCollapsedFiles((prev) => ({ ...prev, [id]: !prev[id] }));
+  const isFileCollapsed = (file: NormalizedDiffFile): boolean => {
+    if (file.id in collapseOverrides) {
+      return Boolean(collapseOverrides[file.id]);
+    }
+    return shouldAutoCollapse(file);
+  };
+
+  const toggleFile = (file: NormalizedDiffFile) => {
+    const nextCollapsed = !isFileCollapsed(file);
+    setCollapseOverrides((prev) => ({ ...prev, [file.id]: nextCollapsed }));
   };
 
   const handleCopyHash = async (hash: string) => {
@@ -212,7 +233,7 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
   };
 
   const focusFileCard = (id: string) => {
-    setCollapsedFiles((prev) => ({ ...prev, [id]: false }));
+    setCollapseOverrides((prev) => ({ ...prev, [id]: false }));
     const el = document.getElementById(`diff-file-${id}`);
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -338,9 +359,13 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
 
           <div className="rs-diff-files">
             {files.map((file) => {
-              const isCollapsed = Boolean(collapsedFiles[file.id]);
+              const collapsed = isFileCollapsed(file);
+              const autoCollapsed = shouldAutoCollapse(file);
               const meta = statusBadgeMeta(file.status);
-              const numberedRows = buildNumberedRows(file.lines);
+              const numberedRows = collapsed ? [] : buildNumberedRows(file.lines);
+              const visibleCap = visibleLineCaps[file.id] ?? DIFF_PAGE_SIZE;
+              const visibleRows = numberedRows.slice(0, visibleCap);
+              const remainingRows = Math.max(0, numberedRows.length - visibleRows.length);
               const oldTotal = Math.max(
                 1,
                 numberedRows.filter((r) => r.oldNumber !== null).length
@@ -374,19 +399,24 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
                       ) : file.size !== undefined ? (
                         <Badge variant="neutral">{formatBytes(file.size)}</Badge>
                       ) : null}
+                      {collapsed && autoCollapsed ? (
+                        <Badge variant="warning">
+                          Large diff collapsed ({file.lines.length} lines)
+                        </Badge>
+                      ) : null}
                     </div>
 
                     <Button
                       size="sm"
                       variant="ghost"
-                      aria-expanded={!isCollapsed}
-                      onClick={() => toggleFile(file.id)}
+                      aria-expanded={!collapsed}
+                      onClick={() => toggleFile(file)}
                     >
-                      {isCollapsed ? "Expand" : "Collapse"}
+                      {collapsed ? "Expand" : "Collapse"}
                     </Button>
                   </div>
 
-                  {!isCollapsed ? (
+                  {!collapsed ? (
                     file.binary ? (
                       <div className="rs-diff-notice">
                         Binary file modified — inline text diff is unavailable.
@@ -412,38 +442,76 @@ export const DiffViewer: React.FC<DiffViewerProps> = ({
                         File mode or empty contents updated without text line changes.
                       </div>
                     ) : (
-                      <div className="rs-diff-table-scroll">
-                        <div className="rs-diff-hunk">
-                          @@ -1,{oldTotal} +1,{newTotal} @@
+                      <>
+                        <div className="rs-diff-table-scroll">
+                          <div className="rs-diff-hunk">
+                            @@ -1,{oldTotal} +1,{newTotal} @@
+                          </div>
+                          <table className="rs-diff-table">
+                            <tbody>
+                              {visibleRows.map((row, idx) => {
+                                const prefix =
+                                  row.type === "add"
+                                    ? "+"
+                                    : row.type === "del"
+                                      ? "-"
+                                      : " ";
+                                const rowClass =
+                                  row.type === "add"
+                                    ? "rs-diff-row rs-diff-row-add"
+                                    : row.type === "del"
+                                      ? "rs-diff-row rs-diff-row-del"
+                                      : "rs-diff-row";
+                                return (
+                                  <tr key={idx} className={rowClass}>
+                                    <td className="rs-diff-ln" aria-hidden="true">
+                                      {row.oldNumber ?? ""}
+                                    </td>
+                                    <td className="rs-diff-ln" aria-hidden="true">
+                                      {row.newNumber ?? ""}
+                                    </td>
+                                    <td className="rs-diff-code">
+                                      <code>{`${prefix} ${row.line}`}</code>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
                         </div>
-                        <table className="rs-diff-table">
-                          <tbody>
-                            {numberedRows.map((row, idx) => {
-                              const prefix =
-                                row.type === "add" ? "+" : row.type === "del" ? "-" : " ";
-                              const rowClass =
-                                row.type === "add"
-                                  ? "rs-diff-row rs-diff-row-add"
-                                  : row.type === "del"
-                                    ? "rs-diff-row rs-diff-row-del"
-                                    : "rs-diff-row";
-                              return (
-                                <tr key={idx} className={rowClass}>
-                                  <td className="rs-diff-ln" aria-hidden="true">
-                                    {row.oldNumber ?? ""}
-                                  </td>
-                                  <td className="rs-diff-ln" aria-hidden="true">
-                                    {row.newNumber ?? ""}
-                                  </td>
-                                  <td className="rs-diff-code">
-                                    <code>{`${prefix} ${row.line}`}</code>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
+                        {remainingRows > 0 ? (
+                          <div className="rs-diff-pagination-bar">
+                            <span style={{ fontSize: 12, color: "var(--rs-text-muted)" }}>
+                              Showing {visibleRows.length} of {numberedRows.length} lines
+                            </span>
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                              <Button
+                                size="sm"
+                                onClick={() =>
+                                  setVisibleLineCaps((prev) => ({
+                                    ...prev,
+                                    [file.id]: visibleCap + DIFF_PAGE_SIZE,
+                                  }))
+                                }
+                              >
+                                Load next {Math.min(DIFF_PAGE_SIZE, remainingRows)} lines
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() =>
+                                  setVisibleLineCaps((prev) => ({
+                                    ...prev,
+                                    [file.id]: numberedRows.length,
+                                  }))
+                                }
+                              >
+                                Show all lines
+                              </Button>
+                            </div>
+                          </div>
+                        ) : null}
+                      </>
                     )
                   ) : null}
                 </article>

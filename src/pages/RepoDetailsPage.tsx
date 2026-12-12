@@ -21,7 +21,11 @@ import {
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
 import { toApiClientError } from "../lib/apiClient";
-import { API_BASE_URL } from "../lib/env";
+import {
+  API_BASE_URL,
+  CLI_SOURCE_INSTALL_DOCS_URL,
+  SHOW_PACKAGE_INSTALL_CMD,
+} from "../lib/env";
 import { formatRelativeTime, shortHash } from "../lib/format";
 import { usePageMeta } from "../lib/pageMeta";
 import { getOwnerUsername } from "../types/api";
@@ -177,7 +181,7 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
     () => [
       {
         label: "1. Authenticate the CLI",
-        command: `reposphere login --api ${API_BASE_URL}`,
+        command: `reposphere login --api ${API_BASE_URL} --token-stdin`,
       },
       {
         label: "2. Initialize this repository locally",
@@ -368,7 +372,42 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
                     title="Empty repository"
                     description={`No branches have been pushed yet. Push commits using the RepoSphere CLI to populate ${activeBranch}.`}
                   />
-                  <div className="rs-cli-quickstart" style={{ marginTop: 18 }}>
+                  <div
+                    className="rs-card-elevated"
+                    style={{
+                      marginTop: 16,
+                      padding: "10px 14px",
+                      borderRadius: "var(--rs-radius-md)",
+                      border: "1px solid var(--rs-border)",
+                      fontSize: 13,
+                      color: "var(--rs-text-muted)",
+                    }}
+                  >
+                    {SHOW_PACKAGE_INSTALL_CMD ? (
+                      <>
+                        Install CLI:{" "}
+                        <code className="rs-mono">
+                          npm install -g @disha7-debug/reposphere
+                        </code>
+                      </>
+                    ) : (
+                      <>
+                        <Badge variant="neutral" style={{ marginRight: 8 }}>
+                          Install from source
+                        </Badge>
+                        The npm CLI package is not published yet.{" "}
+                        <a
+                          href={CLI_SOURCE_INSTALL_DOCS_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Read the CLI setup docs
+                        </a>
+                        .
+                      </>
+                    )}
+                  </div>
+                  <div className="rs-cli-quickstart" style={{ marginTop: 14 }}>
                     {cliSetupCommands.map((step) => (
                       <div key={step.label} className="rs-cli-box">
                         <div className="rs-cli-box-header">

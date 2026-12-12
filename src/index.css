@@ -895,6 +895,17 @@ a:hover {
   color: var(--rs-diff-del-text);
 }
 
+.rs-diff-pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--rs-border);
+  background: var(--rs-bg-elevated);
+}
+
 .rs-readme-card {
   padding: 0;
   overflow: hidden;

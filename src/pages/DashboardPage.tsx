@@ -5,6 +5,7 @@ import { Badge, Card } from "../components/ui/Primitives";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/StateViews";
 import { ContributionHeatmap } from "../components/user/ContributionHeatmap";
 import { usePublicReposQuery } from "../hooks/queries/useRepoQueries";
+import { useMeQuery } from "../hooks/queries/useAccountQueries";
 import { useUserActivityQuery, useUserReposQuery } from "../hooks/queries/useUserQueries";
 import { useAuth } from "../hooks/useAuth";
 import { toApiClientError } from "../lib/apiClient";
@@ -14,6 +15,8 @@ import { getOwnerUsername, type SafeRepoDto } from "../types/api";
 
 const DashboardPage: React.FC = () => {
   const { user } = useAuth();
+  const meQuery = useMeQuery(Boolean(user));
+  const effectiveUser = meQuery.data ?? user;
   const [sidebarFilter, setSidebarFilter] = useState("");
   const [publicSearch, setPublicSearch] = useState("");
   const [selectedRepoId, setSelectedRepoId] = useState<string | null>(null);
@@ -115,9 +118,15 @@ const DashboardPage: React.FC = () => {
           <Card className="rs-stat-card">
             <div className="rs-mono-label">Storage used</div>
             <div className="rs-stat-value">
-              {formatBytes(user?.counts?.storageBytes ?? 0)}
+              {effectiveUser?.storageQuotaBytes && effectiveUser.storageQuotaBytes > 0
+                ? `${formatBytes(effectiveUser.counts?.storageBytes ?? 0)} / ${formatBytes(effectiveUser.storageQuotaBytes)}`
+                : formatBytes(effectiveUser?.counts?.storageBytes ?? 0)}
             </div>
-            <div className="rs-stat-sub">Content-addressed blob footprint</div>
+            <div className="rs-stat-sub">
+              {effectiveUser?.storageQuotaBytes && effectiveUser.storageQuotaBytes > 0
+                ? "Allocated user storage quota"
+                : "Content-addressed blob footprint"}
+            </div>
           </Card>
         </section>
 

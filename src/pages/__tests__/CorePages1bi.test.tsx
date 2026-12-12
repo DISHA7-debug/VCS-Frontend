@@ -27,6 +27,8 @@ function renderWithProviders(ui: React.ReactElement, initialEntries: string[] = 
       email: "alice@example.com",
       emailVerified: true,
       role: "user" as const,
+      counts: { followers: 0, following: 0, repos: 2, storageBytes: 180 },
+      storageQuotaBytes: 500 * 1024 * 1024,
     },
     accessToken: "fake-access-token",
     login: vi.fn(),
@@ -103,6 +105,15 @@ describe("PR 1b-i migrated pages", () => {
       items: [],
       nextCursor: null,
     });
+    vi.spyOn(userApi, "getMeProfile").mockResolvedValue({
+      id: "u1",
+      username: "alice",
+      email: "alice@example.com",
+      emailVerified: true,
+      role: "user",
+      counts: { followers: 0, following: 0, repos: 2, storageBytes: 180 },
+      storageQuotaBytes: 500 * 1024 * 1024,
+    });
 
     renderWithProviders(<DashboardPage />);
 
@@ -114,6 +125,7 @@ describe("PR 1b-i migrated pages", () => {
 
     expect((await screen.findAllByText("alice/engine")).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("alice/cli-tools")).toBeInTheDocument();
+    expect(screen.getByText("180 B / 500.0 MB")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Filter your repositories"), {
       target: { value: "cli" },

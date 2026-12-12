@@ -21,6 +21,7 @@ export interface AuthUser {
     repos: number;
     storageBytes: number;
   };
+  storageQuotaBytes?: number;
   createdAt?: string;
 }
 

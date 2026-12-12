@@ -129,7 +129,7 @@ describe("Auth pages security & routing", () => {
     expect(sessionStorage.length).toBe(0);
   });
 
-  it("declares static routes ahead of /:username so /login and /settings/* never render a user profile", () => {
+  it("declares static routes ahead of /:username so /login and /settings/* never render a user profile", async () => {
     render(
       <AppThemeProvider>
         <AuthProvider initialStatus="unauthenticated" skipInitialRestore>
@@ -141,7 +141,7 @@ describe("Auth pages security & routing", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: /create your reposphere account/i })
+      await screen.findByRole("heading", { name: /create your reposphere account/i })
     ).toBeInTheDocument();
   });
 });

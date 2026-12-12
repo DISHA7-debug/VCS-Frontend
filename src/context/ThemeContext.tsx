@@ -1,4 +1,3 @@
-import { BaseStyles, ThemeProvider as PrimerThemeProvider } from "@primer/react";
 import React, { useCallback, useEffect, useState } from "react";
 import { ThemeContext, type ColorTheme } from "./themeContextValue";
 
@@ -81,9 +80,7 @@ export const AppThemeProvider: React.FC<{
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
-      <PrimerThemeProvider colorMode={theme === "dark" ? "night" : "day"}>
-        <BaseStyles>{children}</BaseStyles>
-      </PrimerThemeProvider>
+      {children}
     </ThemeContext.Provider>
   );
 };

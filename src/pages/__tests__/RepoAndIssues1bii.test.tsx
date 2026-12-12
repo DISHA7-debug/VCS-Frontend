@@ -118,8 +118,16 @@ describe("PR 1b-ii RepoDetailsPage and IssuesPage", () => {
     fireEvent.click(fileBtn);
 
     expect(
-      await screen.findByText("<script>window.__injected=1</script>Hello RepoSphere")
+      await screen.findByText(
+        (_content, element) =>
+          element?.tagName === "CODE" &&
+          element.textContent === "<script>window.__injected=1</script>Hello RepoSphere"
+      )
     ).toBeInTheDocument();
+    expect(container.querySelector("script")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(await screen.findByText(/Hello RepoSphere/)).toBeInTheDocument();
     expect(container.querySelector("script")).toBeNull();
 
     fireEvent.click(screen.getByRole("tab", { name: "Pull Requests" }));
@@ -402,5 +410,267 @@ describe("PR 1b-ii RepoDetailsPage and IssuesPage", () => {
         "Only repository owners or write collaborators can delete issues"
       )
     ).toBeInTheDocument();
+  });
+
+  it("shows copyable CLI setup commands on empty repository, renders sanitized README, and warns on truncated diffs", async () => {
+    vi.spyOn(repoApi, "getRepo").mockResolvedValue({
+      id: "r3",
+      name: "fresh-repo",
+      description: "New project",
+      visibility: "public",
+      defaultBranch: "main",
+      topics: [],
+      starCount: 0,
+      openIssueCount: 0,
+      sizeBytes: 0,
+      pushedAt: null,
+      owner: { id: "u1", username: "alice" },
+    });
+    vi.spyOn(repoApi, "listRepoBranches").mockResolvedValue({ items: [] });
+
+    renderWithRoute(<RepoDetailsPage />, "/alice/fresh-repo", "/:owner/:name");
+
+    expect(await screen.findByText("Empty repository")).toBeInTheDocument();
+    expect(screen.getByText("Install from source")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Read the CLI setup docs" })).toHaveAttribute(
+      "rel",
+      "noopener noreferrer"
+    );
+    expect(
+      screen.getByText(/reposphere login --api .* --token-stdin/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/reposphere init --remote .*\/alice\/fresh-repo --branch main/)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/reposphere push/)).toBeInTheDocument();
+  });
+
+  it("renders sanitized README without executing raw HTML and warns on truncated diffs", async () => {
+    vi.spyOn(repoApi, "getRepo").mockResolvedValue({
+      id: "r4",
+      name: "docs-repo",
+      description: "Docs",
+      visibility: "public",
+      defaultBranch: "main",
+      topics: [],
+      starCount: 0,
+      openIssueCount: 0,
+      sizeBytes: 100,
+      pushedAt: null,
+      owner: { id: "u1", username: "alice" },
+    });
+    vi.spyOn(repoApi, "listRepoBranches").mockResolvedValue({
+      items: [{ name: "main", head: "a".repeat(64), protected: false }],
+    });
+    vi.spyOn(repoApi, "readRepoTree").mockResolvedValue({
+      ref: "main",
+      commitHash: "a".repeat(64),
+      treeHash: "b".repeat(64),
+      path: "",
+      entries: [{ type: "blob", name: "README.md", path: "README.md", size: 80 }],
+    });
+    vi.spyOn(repoApi, "readRepoBlob").mockResolvedValue({
+      ref: "main",
+      commitHash: "a".repeat(64),
+      path: "README.md",
+      filename: "README.md",
+      blob: "c".repeat(64),
+      size: 80,
+      mode: "inline",
+      binary: false,
+      content: [
+        "# Safe Heading",
+        "",
+        "![remote pixel](https://evil.example/tracker.png)",
+        '<img src="https://evil.example/raw.png" onerror="alert(1)" />',
+        "",
+        "[JS Link](javascript:alert(1))",
+        "[Data Link](data:text/html,<script>alert(1)</script>)",
+        "[Safe Docs](https://reposphere.dev/docs)",
+      ].join("\n"),
+    });
+    vi.spyOn(repoApi, "listRepoCommits").mockResolvedValue({
+      branch: "main",
+      items: [],
+      nextCursor: null,
+    });
+    vi.spyOn(repoApi, "compareRepoRefs").mockResolvedValue({
+      baseCommit: { hash: "a".repeat(64), treeHash: "b".repeat(64), message: "Base" },
+      headCommit: { hash: "c".repeat(64), treeHash: "d".repeat(64), message: "Head" },
+      added: [],
+      removed: [],
+      modified: [
+        {
+          path: "large.bundle.js",
+          oldBlob: "1".repeat(64),
+          newBlob: "2".repeat(64),
+          oldMode: "100644",
+          newMode: "100644",
+          oldSize: 1024,
+          newSize: 2_000_000,
+          binary: false,
+          truncated: true,
+          additions: 0,
+          deletions: 0,
+          lines: [],
+        },
+      ],
+    });
+
+    const { container } = renderWithRoute(
+      <RepoDetailsPage />,
+      "/alice/docs-repo",
+      "/:owner/:name"
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Safe Heading" })
+    ).toBeInTheDocument();
+    const markdownContainer = container.querySelector(".rs-markdown");
+    expect(markdownContainer).not.toBeNull();
+    expect(markdownContainer!.querySelectorAll("img")).toHaveLength(0);
+    expect(markdownContainer!.textContent).toContain("[Image blocked:");
+    expect(markdownContainer!.querySelector('a[href^="javascript:"]')).toBeNull();
+    expect(markdownContainer!.querySelector('a[href^="data:"]')).toBeNull();
+
+    const safeLink = screen.getByRole("link", { name: "Safe Docs" });
+    expect(safeLink).toHaveAttribute("href", "https://reposphere.dev/docs");
+    expect(safeLink).toHaveAttribute("rel", "noopener noreferrer");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Compare" }));
+    fireEvent.change(screen.getByLabelText("Compare range (<base>...<head>)"), {
+      target: { value: "a".repeat(64) + "..." + "c".repeat(64) },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+
+    expect(await screen.findByText(/hit the backend diff cap/i)).toBeInTheDocument();
+  });
+
+  it("auto-collapses large files and paginates a 2,000-line diff cleanly", async () => {
+    const twoThousandLines = Array.from({ length: 2000 }, (_, i) => ({
+      type: "add" as const,
+      line: `const row_${i + 1} = ${i + 1};`,
+    }));
+
+    vi.spyOn(repoApi, "getRepo").mockResolvedValue({
+      id: "r5",
+      name: "mega-diff",
+      description: "Large diff test",
+      visibility: "public",
+      defaultBranch: "main",
+      topics: [],
+      starCount: 0,
+      openIssueCount: 0,
+      sizeBytes: 120_000,
+      pushedAt: null,
+      owner: { id: "u1", username: "alice" },
+    });
+    vi.spyOn(repoApi, "listRepoBranches").mockResolvedValue({
+      items: [{ name: "main", head: "b".repeat(64), protected: false }],
+    });
+    vi.spyOn(repoApi, "listRepoCommits").mockResolvedValue({
+      branch: "main",
+      items: [],
+      nextCursor: null,
+    });
+    vi.spyOn(repoApi, "compareRepoRefs").mockResolvedValue({
+      baseCommit: { hash: "a".repeat(64), treeHash: "1".repeat(64), message: "Base" },
+      headCommit: { hash: "b".repeat(64), treeHash: "2".repeat(64), message: "Huge" },
+      added: [],
+      removed: [],
+      modified: [
+        {
+          path: "src/huge.ts",
+          oldBlob: "3".repeat(64),
+          newBlob: "4".repeat(64),
+          oldMode: "100644",
+          newMode: "100644",
+          oldSize: 1000,
+          newSize: 45_000,
+          binary: false,
+          truncated: false,
+          additions: 2000,
+          deletions: 0,
+          lines: twoThousandLines,
+        },
+      ],
+    });
+
+    renderWithRoute(
+      <RepoDetailsPage initialTab="compare" />,
+      `/alice/mega-diff/compare/${"a".repeat(64)}...${"b".repeat(64)}`,
+      "/:owner/:name/compare/:range"
+    );
+
+    expect(
+      await screen.findByText("Large diff collapsed (2000 lines)")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("+ const row_1 = 1;")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand" }));
+    expect(await screen.findByText("+ const row_1 = 1;")).toBeInTheDocument();
+    expect(screen.getByText("+ const row_200 = 200;")).toBeInTheDocument();
+    expect(screen.queryByText("+ const row_201 = 201;")).not.toBeInTheDocument();
+    expect(screen.getByText("Showing 200 of 2000 lines")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Load next 200 lines" }));
+    expect(await screen.findByText("+ const row_201 = 201;")).toBeInTheDocument();
+    expect(screen.getByText("Showing 400 of 2000 lines")).toBeInTheDocument();
+  });
+
+  it("renders large source files via plain-text fallback in CodeViewer", async () => {
+    const bigLines = Array.from(
+      { length: 1600 },
+      (_, i) => `const line_${i + 1} = ${i + 1};`
+    );
+    const bigContent = bigLines.join("\n");
+    vi.spyOn(repoApi, "getRepo").mockResolvedValue({
+      id: "r-big-file",
+      name: "big-file-repo",
+      description: "",
+      visibility: "public",
+      defaultBranch: "main",
+      topics: [],
+      starCount: 0,
+      openIssueCount: 0,
+      sizeBytes: bigContent.length,
+      pushedAt: null,
+      owner: { id: "u1", username: "alice" },
+    });
+    vi.spyOn(repoApi, "listRepoBranches").mockResolvedValue({
+      items: [{ name: "main", head: "c".repeat(64), protected: false }],
+    });
+    vi.spyOn(repoApi, "readRepoTree").mockResolvedValue({
+      ref: "main",
+      commitHash: "c".repeat(64),
+      treeHash: "b".repeat(64),
+      path: "",
+      entries: [
+        {
+          type: "blob",
+          name: "huge.ts",
+          path: "huge.ts",
+          mode: "100644",
+          size: bigContent.length,
+        },
+      ],
+    });
+    vi.spyOn(repoApi, "readRepoBlob").mockResolvedValue({
+      ref: "main",
+      commitHash: "c".repeat(64),
+      path: "huge.ts",
+      filename: "huge.ts",
+      blob: "d".repeat(64),
+      size: bigContent.length,
+      binary: false,
+      mode: "inline",
+      content: bigContent,
+    });
+
+    renderWithRoute(<RepoDetailsPage />, "/alice/big-file-repo", "/:owner/:name");
+
+    fireEvent.click(await screen.findByRole("button", { name: /huge\.ts/i }));
+    expect(await screen.findByText("Plain text (large file)")).toBeInTheDocument();
+    expect(screen.getByText("const line_1 = 1;")).toBeInTheDocument();
   });
 });

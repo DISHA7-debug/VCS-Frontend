@@ -16,7 +16,8 @@
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \".github/**/*.yml\" \"*.{json,js,mjs}\"",
     "preview": "vite preview",
     "check:prod-bundle": "node scripts/check-prod-bundle.mjs",
-    "test:e2e": "node scripts/playwright-ci.mjs"
+    "test:e2e": "node scripts/playwright-ci.mjs",
+    "test:e2e:full": "node scripts/playwright-full-e2e.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.1",

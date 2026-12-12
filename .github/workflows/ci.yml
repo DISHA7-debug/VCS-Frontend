@@ -53,6 +53,97 @@ jobs:
       - name: Production dependency audit
         run: npm audit --omit=dev --audit-level=high
 
+  full-flow-e2e:
+    name: Playwright Full-Flow E2E (Backend + CLI + Mailpit)
+    runs-on: ubuntu-latest
+
+    services:
+      mongo:
+        image: mongo:8@sha256:19ff07e5287e53fda5f44b72880109fda006d97f3120f512b10af9ccbf6c2b77
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok' | grep -q 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout frontend repository
+        uses: actions/checkout@v4
+        with:
+          path: frontend
+
+      - name: Checkout backend repository
+        uses: actions/checkout@v4
+        with:
+          repository: DISHA7-debug/VCS-Backend
+          ref: main
+          path: backend
+
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: "frontend/.nvmrc"
+          cache: "npm"
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+
+      - name: Install and build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install and build backend + CLI
+        working-directory: backend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Start MinIO and Mailpit containers
+        run: |
+          docker run -d --name ci-e2e-minio -p 127.0.0.1:9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
+            pgsty/minio:latest@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372 \
+            server /data
+          docker run -d --name ci-e2e-mailpit -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 \
+            axllent/mailpit:latest@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:9000/minio/health/live && curl -sf http://127.0.0.1:8025/api/v1/info >/dev/null; then
+              echo "MinIO and Mailpit are ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs ci-e2e-minio
+          docker logs ci-e2e-mailpit
+          exit 1
+
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Run full-flow Playwright E2E
+        working-directory: frontend
+        env:
+          REPOSPHERE_BACKEND_DIR: ${{ github.workspace }}/backend
+        run: npm run test:e2e:full
+
+      - name: Stop MinIO and Mailpit containers
+        if: always()
+        run: docker rm -f ci-e2e-minio ci-e2e-mailpit || true
+
   secret-scan:
     name: Gitleaks Secret Scan
     runs-on: ubuntu-latest

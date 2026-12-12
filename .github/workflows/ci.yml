@@ -83,11 +83,14 @@ jobs:
         with:
           path: frontend
 
+      # Pin VCS-Backend to a tested commit SHA so unrelated backend changes cannot turn
+      # frontend PRs red. To update the pin after verifying against newer backend changes,
+      # replace this SHA with `git rev-parse main` from VCS-Backend.
       - name: Checkout backend repository
         uses: actions/checkout@v4
         with:
           repository: DISHA7-debug/VCS-Backend
-          ref: main
+          ref: d9b2ee688573caeb06698241ac3b26f2564c6672
           path: backend
 
       - name: Setup Node.js from .nvmrc

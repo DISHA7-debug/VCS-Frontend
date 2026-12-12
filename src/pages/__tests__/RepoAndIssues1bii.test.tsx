@@ -617,4 +617,60 @@ describe("PR 1b-ii RepoDetailsPage and IssuesPage", () => {
     expect(await screen.findByText("+ const row_201 = 201;")).toBeInTheDocument();
     expect(screen.getByText("Showing 400 of 2000 lines")).toBeInTheDocument();
   });
+
+  it("renders large source files via plain-text fallback in CodeViewer", async () => {
+    const bigLines = Array.from(
+      { length: 1600 },
+      (_, i) => `const line_${i + 1} = ${i + 1};`
+    );
+    const bigContent = bigLines.join("\n");
+    vi.spyOn(repoApi, "getRepo").mockResolvedValue({
+      id: "r-big-file",
+      name: "big-file-repo",
+      description: "",
+      visibility: "public",
+      defaultBranch: "main",
+      topics: [],
+      starCount: 0,
+      openIssueCount: 0,
+      sizeBytes: bigContent.length,
+      pushedAt: null,
+      owner: { id: "u1", username: "alice" },
+    });
+    vi.spyOn(repoApi, "listRepoBranches").mockResolvedValue({
+      items: [{ name: "main", head: "c".repeat(64), protected: false }],
+    });
+    vi.spyOn(repoApi, "readRepoTree").mockResolvedValue({
+      ref: "main",
+      commitHash: "c".repeat(64),
+      treeHash: "b".repeat(64),
+      path: "",
+      entries: [
+        {
+          type: "blob",
+          name: "huge.ts",
+          path: "huge.ts",
+          mode: "100644",
+          size: bigContent.length,
+        },
+      ],
+    });
+    vi.spyOn(repoApi, "readRepoBlob").mockResolvedValue({
+      ref: "main",
+      commitHash: "c".repeat(64),
+      path: "huge.ts",
+      filename: "huge.ts",
+      blob: "d".repeat(64),
+      size: bigContent.length,
+      binary: false,
+      mode: "inline",
+      content: bigContent,
+    });
+
+    renderWithRoute(<RepoDetailsPage />, "/alice/big-file-repo", "/:owner/:name");
+
+    fireEvent.click(await screen.findByRole("button", { name: /huge\.ts/i }));
+    expect(await screen.findByText("Plain text (large file)")).toBeInTheDocument();
+    expect(screen.getByText("const line_1 = 1;")).toBeInTheDocument();
+  });
 });

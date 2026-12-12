@@ -1,14 +1,22 @@
-import React, { useMemo, useState } from "react";
-import { Highlight, themes, type Language } from "prism-react-renderer";
+import React, { Suspense, useMemo, useState } from "react";
+import type { Language } from "prism-react-renderer";
 import { Badge, Button } from "../ui/Primitives";
+import { SkeletonList } from "../ui/StateViews";
 import { useAppTheme } from "../../hooks/useTheme";
 import { useToast } from "../../hooks/useToast";
 import { formatBytes } from "../../lib/format";
 import type { BlobReadDto } from "../../types/api";
 import { FileTypeIcon } from "./FileTypeIcon";
-import { MarkdownReadme } from "./MarkdownReadme";
 
-function detectLanguage(path: string): Language {
+const LazyHighlightedCodeTable = React.lazy(() => import("./HighlightedCodeTable"));
+const LazyMarkdownReadme = React.lazy(() =>
+  import("./MarkdownReadme").then((m) => ({ default: m.MarkdownReadme }))
+);
+
+const MAX_HIGHLIGHT_CHARS = 64_000;
+const MAX_HIGHLIGHT_LINES = 1_500;
+
+function detectLanguage(path: string): Language | "plain" {
   const lower = path.toLowerCase();
   if (lower.endsWith(".tsx")) return "tsx";
   if (lower.endsWith(".ts")) return "typescript";
@@ -26,8 +34,28 @@ function detectLanguage(path: string): Language {
   if (lower.endsWith(".py")) return "python";
   if (lower.endsWith(".go")) return "go";
   if (lower.endsWith(".rs")) return "rust";
-  return "typescript";
+  if (lower.endsWith(".html") || lower.endsWith(".xml") || lower.endsWith(".svg")) {
+    return "markup";
+  }
+  return "plain";
 }
+
+const PlainCodeTable: React.FC<{ lines: readonly string[] }> = ({ lines }) => (
+  <table className="rs-code-table">
+    <tbody>
+      {lines.map((line, lineIdx) => (
+        <tr key={lineIdx} style={{ background: "transparent" }}>
+          <td className="rs-code-ln" aria-hidden="true">
+            {lineIdx + 1}
+          </td>
+          <td className="rs-code-cell">
+            <code className="rs-code-line">{line || "\u200B"}</code>
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+);
 
 interface CodeViewerProps {
   path: string;
@@ -37,8 +65,8 @@ interface CodeViewerProps {
 
 /**
  * Line-numbered source code viewer built strictly with React elements via
- * prism-react-renderer (never dangerouslySetInnerHTML). Supports Markdown
- * preview toggle for *.md files and safe presigned download for binary/large files.
+ * lazy-loaded prism-react-renderer (never dangerouslySetInnerHTML). Falls back to
+ * plain-text React rendering for large or untyped files.
  */
 export const CodeViewer: React.FC<CodeViewerProps> = ({ path, blob, onClose }) => {
   const { theme } = useAppTheme();
@@ -50,6 +78,9 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({ path, blob, onClose }) =
   const content = blob.content ?? "";
   const lines = useMemo(() => content.split(/\r?\n/), [content]);
   const language = useMemo(() => detectLanguage(path), [path]);
+  const isLargeForHighlight =
+    content.length > MAX_HIGHLIGHT_CHARS || lines.length > MAX_HIGHLIGHT_LINES;
+  const shouldHighlight = language !== "plain" && !isLargeForHighlight;
 
   const handleCopy = async () => {
     try {
@@ -84,6 +115,9 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({ path, blob, onClose }) =
           <Badge variant="neutral">{formatBytes(blob.size)}</Badge>
           {blob.mode === "inline" ? (
             <Badge variant="neutral">{lines.length} lines</Badge>
+          ) : null}
+          {blob.mode === "inline" && isLargeForHighlight ? (
+            <Badge variant="neutral">Plain text (large file)</Badge>
           ) : null}
         </div>
 
@@ -129,54 +163,23 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({ path, blob, onClose }) =
       {blob.mode === "inline" ? (
         isMarkdown && markdownMode === "preview" ? (
           <div style={{ padding: 16 }}>
-            <MarkdownReadme source={content} filename={path} />
+            <Suspense fallback={<SkeletonList rows={3} label="Loading preview" />}>
+              <LazyMarkdownReadme source={content} filename={path} />
+            </Suspense>
           </div>
         ) : (
           <div className="rs-code-scroll">
-            <Highlight
-              theme={theme === "dark" ? themes.vsDark : themes.github}
-              code={content}
-              language={language}
-            >
-              {({ tokens, getLineProps, getTokenProps }) => (
-                <table className="rs-code-table">
-                  <tbody>
-                    {tokens.map((lineTokens, lineIdx) => {
-                      const lineProps = getLineProps({ line: lineTokens });
-                      return (
-                        <tr
-                          key={lineIdx}
-                          className={lineProps.className}
-                          style={{ background: "transparent" }}
-                        >
-                          <td className="rs-code-ln" aria-hidden="true">
-                            {lineIdx + 1}
-                          </td>
-                          <td className="rs-code-cell">
-                            <code className="rs-code-line">
-                              {lineTokens.length === 1 && lineTokens[0]?.empty
-                                ? "\u200B"
-                                : lineTokens.map((token, tokenIdx) => {
-                                    const tokenProps = getTokenProps({ token });
-                                    return (
-                                      <span
-                                        key={tokenIdx}
-                                        className={tokenProps.className}
-                                        style={tokenProps.style}
-                                      >
-                                        {tokenProps.children}
-                                      </span>
-                                    );
-                                  })}
-                            </code>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              )}
-            </Highlight>
+            {shouldHighlight ? (
+              <Suspense fallback={<PlainCodeTable lines={lines} />}>
+                <LazyHighlightedCodeTable
+                  code={content}
+                  language={language}
+                  theme={theme}
+                />
+              </Suspense>
+            ) : (
+              <PlainCodeTable lines={lines} />
+            )}
           </div>
         )
       ) : blob.getUrl ? (
@@ -200,3 +203,5 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({ path, blob, onClose }) =
     </div>
   );
 };
+
+export default CodeViewer;

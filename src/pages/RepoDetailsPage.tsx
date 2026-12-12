@@ -1,12 +1,21 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AdaptiveShell } from "../components/AppShell";
-import { CodeViewer } from "../components/repo/CodeViewer";
-import { DiffViewer } from "../components/repo/DiffViewer";
 import { FileTreeSidebar } from "../components/repo/FileTreeSidebar";
-import { MarkdownReadme } from "../components/repo/MarkdownReadme";
 import { Badge, Button, Card, Input, Select } from "../components/ui/Primitives";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/StateViews";
+
+const CodeViewer = React.lazy(() =>
+  import("../components/repo/CodeViewer").then((m) => ({ default: m.CodeViewer }))
+);
+const DiffViewer = React.lazy(() =>
+  import("../components/repo/DiffViewer").then((m) => ({ default: m.DiffViewer }))
+);
+const MarkdownReadme = React.lazy(() =>
+  import("../components/repo/MarkdownReadme").then((m) => ({
+    default: m.MarkdownReadme,
+  }))
+);
 import {
   useCompareRefsQuery,
   useDeleteRepoMutation,
@@ -163,6 +172,24 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
     () => commitsQuery.data?.pages.flatMap((page) => page.items) ?? [],
     [commitsQuery.data]
   );
+
+  useEffect(() => {
+    if (activeTab === "code" && rootReadmeEntry) {
+      void import("../components/repo/MarkdownReadme");
+    }
+  }, [activeTab, rootReadmeEntry]);
+
+  useEffect(() => {
+    if (selectedFilePath) {
+      void import("../components/repo/CodeViewer");
+    }
+  }, [selectedFilePath]);
+
+  useEffect(() => {
+    if (activeTab === "commits" || activeTab === "compare" || selectedCommitHash) {
+      void import("../components/repo/DiffViewer");
+    }
+  }, [activeTab, selectedCommitHash]);
 
   const updateRepoMutation = useUpdateRepoMutation(owner, name);
   const deleteRepoMutation = useDeleteRepoMutation(owner, name);
@@ -534,11 +561,19 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
                             onRetry={() => void blobQuery.refetch()}
                           />
                         ) : blobQuery.data ? (
-                          <CodeViewer
-                            path={selectedFilePath}
-                            blob={blobQuery.data}
-                            onClose={() => setSelectedFilePath(null)}
-                          />
+                          <Suspense
+                            fallback={
+                              <Card>
+                                <SkeletonList rows={5} label="Loading code viewer" />
+                              </Card>
+                            }
+                          >
+                            <CodeViewer
+                              path={selectedFilePath}
+                              blob={blobQuery.data}
+                              onClose={() => setSelectedFilePath(null)}
+                            />
+                          </Suspense>
                         ) : null
                       ) : rootReadmeEntry ? (
                         readmeQuery.isPending ? (
@@ -546,10 +581,18 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
                             <SkeletonList rows={3} label="Loading README" />
                           </Card>
                         ) : readmeQuery.data?.mode === "inline" ? (
-                          <MarkdownReadme
-                            source={readmeQuery.data.content ?? ""}
-                            filename={rootReadmeEntry.name}
-                          />
+                          <Suspense
+                            fallback={
+                              <Card>
+                                <SkeletonList rows={3} label="Loading README" />
+                              </Card>
+                            }
+                          >
+                            <MarkdownReadme
+                              source={readmeQuery.data.content ?? ""}
+                              filename={rootReadmeEntry.name}
+                            />
+                          </Suspense>
                         ) : null
                       ) : (
                         <EmptyState
@@ -717,15 +760,23 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
                       onRetry={() => void commitDetailQuery.refetch()}
                     />
                   ) : commitDetailQuery.data ? (
-                    <DiffViewer
-                      title={commitDetailQuery.data.message}
-                      baseHash={commitDetailQuery.data.parents[0]}
-                      headHash={commitDetailQuery.data.hash}
-                      commitDetail={commitDetailQuery.data}
-                      compareData={commitDiffQuery.data ?? null}
-                      onSelectParentCommit={(parent) => setSelectedCommitHash(parent)}
-                      onCompareParent={openParentCompare}
-                    />
+                    <Suspense
+                      fallback={
+                        <Card>
+                          <SkeletonList rows={4} label="Loading commit diff" />
+                        </Card>
+                      }
+                    >
+                      <DiffViewer
+                        title={commitDetailQuery.data.message}
+                        baseHash={commitDetailQuery.data.parents[0]}
+                        headHash={commitDetailQuery.data.hash}
+                        commitDetail={commitDetailQuery.data}
+                        compareData={commitDiffQuery.data ?? null}
+                        onSelectParentCommit={(parent) => setSelectedCommitHash(parent)}
+                        onCompareParent={openParentCompare}
+                      />
+                    </Suspense>
                   ) : null
                 ) : null}
               </div>
@@ -785,12 +836,20 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
                     onRetry={() => void compareQuery.refetch()}
                   />
                 ) : compareQuery.data ? (
-                  <DiffViewer
-                    title={compareQuery.data.headCommit.message || "Ref comparison"}
-                    baseHash={compareQuery.data.baseCommit.hash}
-                    headHash={compareQuery.data.headCommit.hash}
-                    compareData={compareQuery.data}
-                  />
+                  <Suspense
+                    fallback={
+                      <Card>
+                        <SkeletonList rows={4} label="Loading comparison diff" />
+                      </Card>
+                    }
+                  >
+                    <DiffViewer
+                      title={compareQuery.data.headCommit.message || "Ref comparison"}
+                      baseHash={compareQuery.data.baseCommit.hash}
+                      headHash={compareQuery.data.headCommit.hash}
+                      compareData={compareQuery.data}
+                    />
+                  </Suspense>
                 ) : null}
               </div>
             ) : null}

@@ -1,21 +1,38 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
+import { Badge, Card } from "../components/ui/Primitives";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/StateViews";
+import { ContributionHeatmap } from "../components/user/ContributionHeatmap";
 import { usePublicReposQuery } from "../hooks/queries/useRepoQueries";
-import { useUserReposQuery } from "../hooks/queries/useUserQueries";
+import { useMeQuery } from "../hooks/queries/useAccountQueries";
+import { useUserActivityQuery, useUserReposQuery } from "../hooks/queries/useUserQueries";
 import { useAuth } from "../hooks/useAuth";
 import { toApiClientError } from "../lib/apiClient";
+import { formatBytes, formatRelativeTime, getUtcDayRange } from "../lib/format";
+import { usePageMeta } from "../lib/pageMeta";
 import { getOwnerUsername, type SafeRepoDto } from "../types/api";
 
 const DashboardPage: React.FC = () => {
   const { user } = useAuth();
+  const meQuery = useMeQuery(Boolean(user));
+  const effectiveUser = meQuery.data ?? user;
   const [sidebarFilter, setSidebarFilter] = useState("");
   const [publicSearch, setPublicSearch] = useState("");
   const [selectedRepoId, setSelectedRepoId] = useState<string | null>(null);
 
+  usePageMeta({
+    title: "Dashboard — RepoSphere",
+    description: "Manage repositories, track commits, and monitor storage on RepoSphere.",
+  });
+
+  const range30d = useMemo(() => getUtcDayRange(30), []);
+  const range365d = useMemo(() => getUtcDayRange(365), []);
+
   const userReposQuery = useUserReposQuery(user?.username);
   const publicReposQuery = usePublicReposQuery(publicSearch.trim() || undefined);
+  const activity30dQuery = useUserActivityQuery(user?.username, range30d);
+  const activityYearQuery = useUserActivityQuery(user?.username, range365d);
 
   const userRepos = useMemo(
     () => userReposQuery.data?.items ?? [],
@@ -40,43 +57,103 @@ const DashboardPage: React.FC = () => {
     return filteredUserRepos[0] ?? null;
   }, [filteredUserRepos, selectedRepoId]);
 
+  const openIssueTotal = useMemo(
+    () => userRepos.reduce((sum, repo) => sum + (repo.openIssueCount ?? 0), 0),
+    [userRepos]
+  );
+
   const publicRepos = publicReposQuery.data?.items ?? [];
 
   return (
     <AppShell>
-      <div className="rs-page rs-dashboard-grid">
-        <aside className="rs-card" aria-label="Your repositories">
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-              marginBottom: 12,
-            }}
-          >
-            <h2 style={{ margin: 0, fontSize: 16 }}>Your repositories</h2>
-            <Link to="/new" className="rs-btn rs-btn-primary">
-              New
-            </Link>
+      <div
+        className="rs-page"
+        style={{ display: "flex", flexDirection: "column", gap: 22 }}
+      >
+        <header className="rs-page-header-row">
+          <div>
+            <div className="rs-mono-label" style={{ marginBottom: 4 }}>
+              Workspace overview
+            </div>
+            <h1 style={{ margin: 0, fontSize: 24 }}>Your Workspace</h1>
+            <p style={{ margin: "4px 0 0", color: "var(--rs-text-muted)", fontSize: 14 }}>
+              Signed in as <strong>@{user?.username}</strong>. Inspect repositories, track
+              activity, or push new commits.
+            </p>
           </div>
+          <Link to="/new" className="rs-btn rs-btn-primary">
+            New repository
+          </Link>
+        </header>
 
-          <input
-            type="search"
-            value={sidebarFilter}
-            onChange={(e) => setSidebarFilter(e.target.value)}
-            placeholder="Filter your repositories..."
-            aria-label="Filter your repositories"
-            style={{
-              width: "100%",
-              padding: "8px 10px",
-              borderRadius: 8,
-              border: "1px solid var(--rs-border)",
-              background: "var(--rs-bg-input)",
-              color: "var(--rs-text-primary)",
-              marginBottom: 12,
-            }}
-          />
+        <section className="rs-stat-grid" aria-label="Workspace statistics">
+          <Card className="rs-stat-card">
+            <div className="rs-mono-label">Repositories</div>
+            <div className="rs-stat-value">
+              {userReposQuery.isPending ? "—" : userRepos.length}
+            </div>
+            <div className="rs-stat-sub">Public & private repos owned</div>
+          </Card>
+
+          <Card className="rs-stat-card">
+            <div className="rs-mono-label">Commits (30d)</div>
+            <div className="rs-stat-value">
+              {activity30dQuery.isPending
+                ? "—"
+                : activity30dQuery.isError
+                  ? "0"
+                  : (activity30dQuery.data?.totalCommits ?? 0)}
+            </div>
+            <div className="rs-stat-sub">Server UTC pushes recorded</div>
+          </Card>
+
+          <Card className="rs-stat-card">
+            <div className="rs-mono-label">Open issues</div>
+            <div className="rs-stat-value">
+              {userReposQuery.isPending ? "—" : openIssueTotal}
+            </div>
+            <div className="rs-stat-sub">Across your repositories</div>
+          </Card>
+
+          <Card className="rs-stat-card">
+            <div className="rs-mono-label">Storage used</div>
+            <div className="rs-stat-value">
+              {effectiveUser?.storageQuotaBytes && effectiveUser.storageQuotaBytes > 0
+                ? `${formatBytes(effectiveUser.counts?.storageBytes ?? 0)} / ${formatBytes(effectiveUser.storageQuotaBytes)}`
+                : formatBytes(effectiveUser?.counts?.storageBytes ?? 0)}
+            </div>
+            <div className="rs-stat-sub">
+              {effectiveUser?.storageQuotaBytes && effectiveUser.storageQuotaBytes > 0
+                ? "Allocated user storage quota"
+                : "Content-addressed blob footprint"}
+            </div>
+          </Card>
+        </section>
+
+        <section className="rs-card" aria-label="Your repositories">
+          <div className="rs-section-toolbar">
+            <div>
+              <h2 style={{ margin: 0, fontSize: 18 }}>Your repositories</h2>
+              <p
+                style={{ margin: "2px 0 0", fontSize: 13, color: "var(--rs-text-muted)" }}
+              >
+                Select a repository row to preview metadata or open it directly.
+              </p>
+            </div>
+            <div
+              style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}
+            >
+              <input
+                type="search"
+                value={sidebarFilter}
+                onChange={(e) => setSidebarFilter(e.target.value)}
+                placeholder="Filter your repositories..."
+                aria-label="Filter your repositories"
+                className="rs-control"
+                style={{ width: "min(280px, 100%)" }}
+              />
+            </div>
+          </div>
 
           {userReposQuery.isPending ? (
             <SkeletonList rows={4} label="Loading your repositories" />
@@ -86,220 +163,249 @@ const DashboardPage: React.FC = () => {
               onRetry={() => void userReposQuery.refetch()}
             />
           ) : filteredUserRepos.length === 0 ? (
-            <p style={{ color: "var(--rs-text-muted)", fontSize: 14, margin: 0 }}>
-              {userRepos.length === 0
-                ? "You do not have any repositories yet."
-                : "No repositories match your filter."}
-            </p>
-          ) : (
-            <ul
-              style={{
-                listStyle: "none",
-                padding: 0,
-                margin: 0,
-                display: "flex",
-                flexDirection: "column",
-                gap: 6,
-              }}
-            >
-              {filteredUserRepos.map((repo) => {
-                const owner = getOwnerUsername(repo.owner);
-                const isSelected = selectedRepo?.id === repo.id;
-                return (
-                  <li
-                    key={repo.id}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 8,
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedRepoId(repo.id)}
-                      style={{
-                        flex: 1,
-                        textAlign: "left",
-                        padding: "7px 9px",
-                        borderRadius: 8,
-                        border: isSelected
-                          ? "1px solid var(--rs-border-focus)"
-                          : "1px solid transparent",
-                        background: isSelected ? "var(--rs-bg-elevated)" : "transparent",
-                        color: "var(--rs-link)",
-                        fontWeight: isSelected ? 700 : 500,
-                        cursor: "pointer",
-                      }}
-                    >
-                      {owner}/{repo.name}
-                    </button>
-                    <Link
-                      to={`/${owner}/${repo.name}`}
-                      style={{ fontSize: 12, whiteSpace: "nowrap" }}
-                    >
-                      Open
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </aside>
-
-        <main style={{ display: "flex", flexDirection: "column", gap: 20, minWidth: 0 }}>
-          <section className="rs-card">
-            <h1 style={{ margin: "0 0 6px", fontSize: 24 }}>Your Workspace</h1>
-            <p style={{ margin: "0 0 18px", color: "var(--rs-text-muted)" }}>
-              Signed in as <strong>@{user?.username}</strong>. Select a repository or
-              explore public repositories below.
-            </p>
-
-            {userReposQuery.isPending ? (
-              <SkeletonList rows={2} label="Loading selected repository" />
-            ) : selectedRepo ? (
-              <div
-                style={{
-                  border: "1px solid var(--rs-border)",
-                  borderRadius: 10,
-                  padding: 16,
-                  background: "var(--rs-bg-elevated)",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 8,
-                    marginBottom: 8,
-                  }}
-                >
-                  <Link
-                    to={`/${getOwnerUsername(selectedRepo.owner)}/${selectedRepo.name}`}
-                    style={{ fontSize: 18, fontWeight: 700 }}
-                  >
-                    {getOwnerUsername(selectedRepo.owner)}/{selectedRepo.name}
-                  </Link>
-                  <span className="rs-badge">{selectedRepo.visibility}</span>
-                </div>
-                <p style={{ margin: "0 0 10px", color: "var(--rs-text-muted)" }}>
-                  {selectedRepo.description || "No description provided."}
-                </p>
-                <div
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: 14,
-                    fontSize: 13,
-                    color: "var(--rs-text-muted)",
-                  }}
-                >
-                  <span>Default branch: {selectedRepo.defaultBranch}</span>
-                  <span>Open issues: {selectedRepo.openIssueCount}</span>
-                </div>
-              </div>
-            ) : (
-              <EmptyState
-                title="No repositories yet"
-                description="Create your first repository to start tracking code and issues."
-                action={
+            <EmptyState
+              title={
+                userRepos.length === 0
+                  ? "No repositories yet"
+                  : "No repositories match your filter"
+              }
+              description={
+                userRepos.length === 0
+                  ? "Create your first repository to push commits with the RepoSphere CLI."
+                  : "Try clearing the filter or creating a new repository."
+              }
+              action={
+                userRepos.length === 0 ? (
                   <Link to="/new" className="rs-btn rs-btn-primary">
                     Create repository
                   </Link>
-                }
-              />
-            )}
-          </section>
+                ) : undefined
+              }
+            />
+          ) : (
+            <>
+              <div className="rs-table-wrap">
+                <table className="rs-table">
+                  <thead>
+                    <tr>
+                      <th>Repository</th>
+                      <th>Visibility</th>
+                      <th className="rs-col-hide-sm">Branch</th>
+                      <th className="rs-col-hide-sm">Open issues</th>
+                      <th className="rs-col-hide-sm">Updated</th>
+                      <th aria-label="Actions" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredUserRepos.map((repo) => {
+                      const owner = getOwnerUsername(repo.owner);
+                      const isSelected = selectedRepo?.id === repo.id;
+                      return (
+                        <tr
+                          key={repo.id}
+                          style={
+                            isSelected
+                              ? { background: "var(--rs-bg-elevated)" }
+                              : undefined
+                          }
+                        >
+                          <td>
+                            <div
+                              style={{ display: "flex", flexDirection: "column", gap: 2 }}
+                            >
+                              <button
+                                type="button"
+                                className="rs-table-link-btn"
+                                onClick={() => setSelectedRepoId(repo.id)}
+                              >
+                                {owner}/{repo.name}
+                              </button>
+                              <span
+                                style={{
+                                  fontSize: 12,
+                                  color: "var(--rs-text-muted)",
+                                }}
+                              >
+                                {repo.description || "No description provided."}
+                              </span>
+                            </div>
+                          </td>
+                          <td>
+                            <Badge
+                              variant={
+                                repo.visibility === "public" ? "success" : "warning"
+                              }
+                            >
+                              {repo.visibility}
+                            </Badge>
+                          </td>
+                          <td className="rs-col-hide-sm">
+                            <Badge variant="neutral" className="rs-mono">
+                              {repo.defaultBranch}
+                            </Badge>
+                          </td>
+                          <td className="rs-col-hide-sm">{repo.openIssueCount}</td>
+                          <td
+                            className="rs-col-hide-sm"
+                            style={{ color: "var(--rs-text-muted)", fontSize: 13 }}
+                          >
+                            {formatRelativeTime(repo.pushedAt ?? repo.updatedAt)}
+                          </td>
+                          <td style={{ textAlign: "right" }}>
+                            <Link
+                              to={`/${owner}/${repo.name}`}
+                              className="rs-btn rs-btn-sm"
+                            >
+                              Open
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
 
-          <section className="rs-card">
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-                marginBottom: 14,
-              }}
-            >
-              <h2 style={{ margin: 0, fontSize: 18 }}>Public repositories</h2>
-              <input
-                type="search"
-                value={publicSearch}
-                onChange={(e) => setPublicSearch(e.target.value)}
-                placeholder="Search public repositories..."
-                aria-label="Search public repositories"
-                style={{
-                  padding: "7px 10px",
-                  borderRadius: 8,
-                  border: "1px solid var(--rs-border)",
-                  background: "var(--rs-bg-input)",
-                  color: "var(--rs-text-primary)",
-                  minWidth: 210,
-                }}
-              />
-            </div>
+              {selectedRepo ? (
+                <div
+                  className="rs-card-elevated"
+                  style={{
+                    marginTop: 14,
+                    padding: 14,
+                    borderRadius: "var(--rs-radius-md)",
+                    border: "1px solid var(--rs-border)",
+                    display: "flex",
+                    flexWrap: "wrap",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 10,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: 10,
+                      alignItems: "center",
+                    }}
+                  >
+                    <span className="rs-mono-label">Selected</span>
+                    <Link
+                      to={`/${getOwnerUsername(selectedRepo.owner)}/${selectedRepo.name}`}
+                      style={{ fontWeight: 700 }}
+                    >
+                      {getOwnerUsername(selectedRepo.owner)}/{selectedRepo.name}
+                    </Link>
+                    <Badge variant="neutral">{selectedRepo.visibility}</Badge>
+                    <span style={{ fontSize: 13, color: "var(--rs-text-muted)" }}>
+                      {formatBytes(selectedRepo.sizeBytes)} · Open issues:{" "}
+                      {selectedRepo.openIssueCount}
+                    </span>
+                  </div>
+                  <Link
+                    to={`/${getOwnerUsername(selectedRepo.owner)}/${selectedRepo.name}`}
+                    className="rs-btn rs-btn-sm rs-btn-primary"
+                  >
+                    Browse code
+                  </Link>
+                </div>
+              ) : null}
+            </>
+          )}
+        </section>
 
-            {publicReposQuery.isPending ? (
-              <SkeletonList rows={3} label="Loading public repositories" />
-            ) : publicReposQuery.isError ? (
-              <ErrorState
-                message={toApiClientError(publicReposQuery.error).message}
-                onRetry={() => void publicReposQuery.refetch()}
-              />
-            ) : publicRepos.length === 0 ? (
-              <p style={{ color: "var(--rs-text-muted)", margin: 0 }}>
-                No public repositories match your query.
+        {activityYearQuery.data ? (
+          <ContributionHeatmap
+            items={activityYearQuery.data.items}
+            totalCommits={activityYearQuery.data.totalCommits}
+            from={activityYearQuery.data.from}
+          />
+        ) : null}
+
+        <section className="rs-card" aria-label="Explore public repositories">
+          <div className="rs-section-toolbar">
+            <div>
+              <h2 style={{ margin: 0, fontSize: 18 }}>Explore public repositories</h2>
+              <p
+                style={{ margin: "2px 0 0", fontSize: 13, color: "var(--rs-text-muted)" }}
+              >
+                Browse public codebases hosted on this RepoSphere instance.
               </p>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                {publicRepos.map((repo) => {
-                  const owner = getOwnerUsername(repo.owner);
-                  return (
+            </div>
+            <input
+              type="search"
+              value={publicSearch}
+              onChange={(e) => setPublicSearch(e.target.value)}
+              placeholder="Search public repositories..."
+              aria-label="Search public repositories"
+              className="rs-control"
+              style={{ width: "min(280px, 100%)" }}
+            />
+          </div>
+
+          {publicReposQuery.isPending ? (
+            <SkeletonList rows={3} label="Loading public repositories" />
+          ) : publicReposQuery.isError ? (
+            <ErrorState
+              message={toApiClientError(publicReposQuery.error).message}
+              onRetry={() => void publicReposQuery.refetch()}
+            />
+          ) : publicRepos.length === 0 ? (
+            <EmptyState
+              title="No public repositories found"
+              description="Try another search query or check Explore."
+            />
+          ) : (
+            <div className="rs-repo-card-grid">
+              {publicRepos.map((repo) => {
+                const owner = getOwnerUsername(repo.owner);
+                return (
+                  <Card key={repo.id} elevated className="rs-repo-mini-card">
                     <div
-                      key={repo.id}
                       style={{
-                        padding: 12,
-                        borderRadius: 8,
-                        border: "1px solid var(--rs-border)",
-                        background: "var(--rs-bg-elevated)",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "flex-start",
+                        gap: 8,
+                        marginBottom: 6,
                       }}
                     >
-                      <div
-                        style={{
-                          display: "flex",
-                          flexWrap: "wrap",
-                          justifyContent: "space-between",
-                          gap: 8,
-                        }}
+                      <Link
+                        to={`/${owner}/${repo.name}`}
+                        style={{ fontWeight: 700, fontSize: 15 }}
                       >
-                        <Link to={`/${owner}/${repo.name}`} style={{ fontWeight: 700 }}>
-                          {owner}/{repo.name}
-                        </Link>
-                        <span className="rs-badge">
-                          Open issues: {repo.openIssueCount}
-                        </span>
-                      </div>
-                      {repo.description ? (
-                        <p
-                          style={{
-                            margin: "6px 0 0",
-                            fontSize: 14,
-                            color: "var(--rs-text-muted)",
-                          }}
-                        >
-                          {repo.description}
-                        </p>
-                      ) : null}
+                        {owner}/{repo.name}
+                      </Link>
+                      <Badge variant="neutral" className="rs-mono">
+                        {repo.defaultBranch}
+                      </Badge>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        </main>
+                    <p
+                      style={{
+                        margin: "0 0 10px",
+                        fontSize: 13,
+                        color: "var(--rs-text-muted)",
+                      }}
+                    >
+                      {repo.description || "No description provided."}
+                    </p>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: 12,
+                        color: "var(--rs-text-muted)",
+                      }}
+                    >
+                      <span>{repo.openIssueCount} open issues</span>
+                      <span>{formatRelativeTime(repo.pushedAt ?? repo.updatedAt)}</span>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
     </AppShell>
   );

@@ -11,6 +11,7 @@ export interface SafeUserDto {
     repos: number;
     storageBytes: number;
   };
+  storageQuotaBytes?: number;
   createdAt?: string;
 }
 

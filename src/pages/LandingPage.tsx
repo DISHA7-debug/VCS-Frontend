@@ -12,17 +12,15 @@ import { Badge, Button, Card } from "../components/ui/Primitives";
 import { EmptyState, ErrorState, SkeletonCard } from "../components/ui/StateViews";
 import { usePublicReposQuery } from "../hooks/queries/useRepoQueries";
 import { toApiClientError } from "../lib/apiClient";
+import { CLI_SOURCE_INSTALL_DOCS_URL, SHOW_PACKAGE_INSTALL_CMD } from "../lib/env";
 import { usePageMeta } from "../lib/pageMeta";
 import "../styles/landing.css";
-
-// Set to true only after @disha7-debug/reposphere is published to npm
-const SHOW_PACKAGE_INSTALL_CMD = false;
 
 const CLI_SNIPPET = [
   "reposphere init",
   "reposphere add src/verify.ts",
   'reposphere commit -m "fix: verify digest"',
-  "reposphere push origin main",
+  "reposphere push main",
 ].join("\n");
 
 function getRepoOwnerUsername(owner: string | { username: string }): string {
@@ -120,7 +118,24 @@ export const LandingPage: React.FC = () => {
                   <pre className="rs-cli-pre" style={{ marginBottom: 8 }}>
                     <code>npm install -g @disha7-debug/reposphere</code>
                   </pre>
-                ) : null}
+                ) : (
+                  <p
+                    style={{
+                      margin: "0 0 8px",
+                      fontSize: 12,
+                      color: "var(--rs-text-muted)",
+                    }}
+                  >
+                    CLI not yet published to npm ·{" "}
+                    <a
+                      href={CLI_SOURCE_INSTALL_DOCS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Install from source
+                    </a>
+                  </p>
+                )}
                 <pre className="rs-cli-pre">
                   <code>{CLI_SNIPPET}</code>
                 </pre>

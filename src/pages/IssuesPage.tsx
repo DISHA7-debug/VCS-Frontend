@@ -1,6 +1,14 @@
 import React, { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
+import {
+  Badge,
+  Button,
+  Card,
+  Input,
+  Select,
+  Textarea,
+} from "../components/ui/Primitives";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/StateViews";
 import {
   useCreateIssueMutation,
@@ -13,6 +21,8 @@ import { useUserReposQuery } from "../hooks/queries/useUserQueries";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
 import { toApiClientError } from "../lib/apiClient";
+import { formatRelativeTime } from "../lib/format";
+import { usePageMeta } from "../lib/pageMeta";
 import { getOwnerUsername } from "../types/api";
 
 const IssuesPage: React.FC = () => {
@@ -46,6 +56,14 @@ const IssuesPage: React.FC = () => {
 
   const owner = activeRepoTarget?.owner ?? "";
   const repoName = activeRepoTarget?.name ?? "";
+
+  usePageMeta({
+    title:
+      owner && repoName
+        ? `Issues · ${owner}/${repoName} — RepoSphere`
+        : "Issues — RepoSphere",
+    description: "Track, filter, open, close, and manage repository issues.",
+  });
 
   const [stateFilter, setStateFilter] = useState<"all" | "open" | "closed">("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -107,14 +125,12 @@ const IssuesPage: React.FC = () => {
     }
   };
 
-  const handleToggleState = async (issueNumber: number, current: "open" | "closed") => {
+  const handleToggleState = async (issueNumber: number, nextState: "open" | "closed") => {
     try {
-      const nextState = current === "open" ? "closed" : "open";
-      await updateMutation.mutateAsync({
-        issueNumber,
-        input: { state: nextState },
-      });
-      toast.success(`Issue #${issueNumber} ${nextState}.`);
+      await updateMutation.mutateAsync({ issueNumber, input: { state: nextState } });
+      toast.success(
+        `Issue #${issueNumber} ${nextState === "closed" ? "closed" : "reopened"}.`
+      );
     } catch (err) {
       toast.error(toApiClientError(err).message);
     }
@@ -123,7 +139,7 @@ const IssuesPage: React.FC = () => {
   const handleDeleteIssue = async (issueNumber: number) => {
     try {
       await deleteMutation.mutateAsync(issueNumber);
-      toast.success(`Deleted issue #${issueNumber}.`);
+      toast.success(`Issue #${issueNumber} deleted.`);
     } catch (err) {
       toast.error(toApiClientError(err).message);
     }
@@ -131,339 +147,261 @@ const IssuesPage: React.FC = () => {
 
   return (
     <AppShell>
-      <main className="rs-page" style={{ maxWidth: 960 }}>
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            marginBottom: 18,
-          }}
-        >
-          <div>
-            <h1 style={{ margin: "0 0 4px", fontSize: 24 }}>
+      <main
+        className="rs-page"
+        style={{ display: "flex", flexDirection: "column", gap: 18 }}
+      >
+        <Card>
+          <div className="rs-page-header-row">
+            <div>
+              <div className="rs-mono-label" style={{ marginBottom: 4 }}>
+                Issue tracker
+              </div>
+              <h1 style={{ margin: 0, fontSize: 22 }}>
+                {owner && repoName ? (
+                  <>
+                    Issues ·{" "}
+                    <Link to={`/${owner}/${repoName}`}>
+                      {owner}/{repoName}
+                    </Link>
+                  </>
+                ) : (
+                  "Issues"
+                )}
+              </h1>
+            </div>
+
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               {owner && repoName ? (
-                <>
-                  Issues ·{" "}
-                  <Link to={`/${owner}/${repoName}`}>
-                    {owner}/{repoName}
-                  </Link>
-                </>
-              ) : (
-                "Issues"
-              )}
-            </h1>
-            <p style={{ margin: 0, color: "var(--rs-text-muted)", fontSize: 14 }}>
-              Track tasks and bug reports per repository.
-            </p>
-          </div>
-
-          {!isRepoScoped && userRepos.length > 0 ? (
-            <label style={{ fontSize: 13, fontWeight: 600 }}>
-              Repository:{" "}
-              <select
-                aria-label="Select repository for issues"
-                value={`${owner}/${repoName}`}
-                onChange={(e) => setSelectedRepoKey(e.target.value)}
-                style={{
-                  marginLeft: 6,
-                  padding: "7px 10px",
-                  borderRadius: 8,
-                  border: "1px solid var(--rs-border)",
-                  background: "var(--rs-bg-input)",
-                  color: "var(--rs-text-primary)",
-                }}
+                <Link to={`/${owner}/${repoName}`} className="rs-btn rs-btn-sm">
+                  Back to repository
+                </Link>
+              ) : null}
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setShowCreateForm((v) => !v)}
               >
-                {userRepos.map((repo) => {
-                  const repoOwner = getOwnerUsername(repo.owner);
-                  const val = `${repoOwner}/${repo.name}`;
-                  return (
-                    <option key={repo.id} value={val}>
-                      {val}
-                    </option>
-                  );
-                })}
-              </select>
-            </label>
-          ) : null}
-        </div>
-
-        {!isRepoScoped && userReposQuery.isPending ? (
-          <div className="rs-card">
-            <SkeletonList rows={3} label="Loading your repositories" />
+                {showCreateForm ? "Cancel" : "New issue"}
+              </Button>
+            </div>
           </div>
-        ) : !owner || !repoName ? (
-          <EmptyState
-            title="No repositories available"
-            description="Create a repository first before opening issues."
-            action={
-              <Link to="/new" className="rs-btn rs-btn-primary">
-                Create repository
-              </Link>
-            }
-          />
+
+          {!isRepoScoped ? (
+            <div style={{ marginTop: 14, maxWidth: 360 }}>
+              {userReposQuery.isPending ? (
+                <SkeletonList rows={1} label="Loading your repositories" />
+              ) : userRepos.length === 0 ? (
+                <p style={{ margin: 0, color: "var(--rs-text-muted)", fontSize: 14 }}>
+                  Create a repository first before opening issues.
+                </p>
+              ) : (
+                <Select
+                  id="issues-repo-select"
+                  label="Repository"
+                  value={`${owner}/${repoName}`}
+                  onChange={(e) => setSelectedRepoKey(e.target.value)}
+                >
+                  {userRepos.map((repo) => {
+                    const rOwner = getOwnerUsername(repo.owner);
+                    const key = `${rOwner}/${repo.name}`;
+                    return (
+                      <option key={repo.id} value={key}>
+                        {key}
+                      </option>
+                    );
+                  })}
+                </Select>
+              )}
+            </div>
+          ) : null}
+
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 10,
+              alignItems: "center",
+              marginTop: 16,
+            }}
+          >
+            <div
+              className="rs-segmented"
+              role="group"
+              aria-label="Filter issues by state"
+            >
+              {(["all", "open", "closed"] as const).map((stateVal) => (
+                <button
+                  key={stateVal}
+                  type="button"
+                  className={`rs-seg-btn ${stateFilter === stateVal ? "rs-seg-btn-active" : ""}`}
+                  onClick={() => setStateFilter(stateVal)}
+                >
+                  {stateVal === "all" ? "All" : stateVal === "open" ? "Open" : "Closed"}
+                </button>
+              ))}
+            </div>
+
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search issues..."
+              aria-label="Search issues"
+              className="rs-control"
+              style={{ flex: "1 1 220px" }}
+            />
+          </div>
+        </Card>
+
+        {showCreateForm ? (
+          <Card>
+            <form
+              onSubmit={handleCreateIssue}
+              style={{ display: "flex", flexDirection: "column", gap: 14 }}
+            >
+              <h2 style={{ margin: 0, fontSize: 18 }}>Open a new issue</h2>
+              <Input
+                id="issue-title"
+                label="Title *"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                maxLength={200}
+                placeholder="Short summary of the bug or task"
+              />
+              <Textarea
+                id="issue-body"
+                label="Description"
+                rows={4}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                placeholder="Describe steps to reproduce or acceptance criteria..."
+              />
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                <Button variant="ghost" onClick={() => setShowCreateForm(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  loading={createMutation.isPending}
+                >
+                  Create issue
+                </Button>
+              </div>
+            </form>
+          </Card>
+        ) : null}
+
+        {!owner || !repoName ? null : issuesQuery.isPending ? (
+          <Card>
+            <SkeletonList rows={3} label="Loading issues" />
+          </Card>
         ) : isNotFound ? (
           <EmptyState
             title="Repository not found"
             description="This repository does not exist or is not visible to your account."
-            action={
-              <Link to="/" className="rs-btn rs-btn-primary">
-                Return to dashboard
-              </Link>
-            }
+          />
+        ) : issuesApiErr ? (
+          <ErrorState
+            title="Unable to load issues"
+            message={issuesApiErr.message}
+            onRetry={() => void issuesQuery.refetch()}
+          />
+        ) : filteredIssues.length === 0 ? (
+          <EmptyState
+            title="No issues found"
+            description="There are no issues matching the current filter."
           />
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div
-              className="rs-card"
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 10,
-              }}
-            >
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {(["all", "open", "closed"] as const).map((filterVal) => (
-                  <button
-                    key={filterVal}
-                    type="button"
-                    className={`rs-btn ${stateFilter === filterVal ? "rs-btn-primary" : ""}`}
-                    onClick={() => setStateFilter(filterVal)}
-                  >
-                    {filterVal === "all"
-                      ? "All"
-                      : filterVal === "open"
-                        ? "Open"
-                        : "Closed"}
-                  </button>
-                ))}
-              </div>
+          <ul
+            style={{
+              listStyle: "none",
+              padding: 0,
+              margin: 0,
+              display: "flex",
+              flexDirection: "column",
+              gap: 12,
+            }}
+          >
+            {filteredIssues.map((issue) => {
+              const authorId =
+                typeof issue.author === "object" ? issue.author.id : issue.author;
+              const authorName =
+                typeof issue.author === "object" ? issue.author.username : issue.author;
+              const canEdit = Boolean(
+                user?.id && (user.id === authorId || user.id === repoOwnerId)
+              );
 
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 8,
-                  flex: "1 1 260px",
-                  justifyContent: "flex-end",
-                }}
-              >
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filter issues..."
-                  aria-label="Filter issues"
-                  style={{
-                    flex: "1 1 180px",
-                    maxWidth: 260,
-                    padding: "8px 10px",
-                    borderRadius: 8,
-                    border: "1px solid var(--rs-border)",
-                    background: "var(--rs-bg-input)",
-                    color: "var(--rs-text-primary)",
-                  }}
-                />
-                <button
-                  type="button"
-                  className="rs-btn rs-btn-primary"
-                  onClick={() => setShowCreateForm((prev) => !prev)}
-                >
-                  {showCreateForm ? "Cancel" : "New issue"}
-                </button>
-              </div>
-            </div>
-
-            {showCreateForm ? (
-              <form
-                className="rs-card"
-                onSubmit={handleCreateIssue}
-                style={{ display: "flex", flexDirection: "column", gap: 12 }}
-              >
-                <h2 style={{ margin: 0, fontSize: 17 }}>Open a new issue</h2>
-                <div>
-                  <label
-                    htmlFor="issue-title"
-                    style={{
-                      display: "block",
-                      fontSize: 13,
-                      fontWeight: 600,
-                      marginBottom: 6,
-                    }}
-                  >
-                    Title *
-                  </label>
-                  <input
-                    id="issue-title"
-                    type="text"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="Brief issue summary"
-                    style={{
-                      width: "100%",
-                      padding: "9px 12px",
-                      borderRadius: 8,
-                      border: "1px solid var(--rs-border)",
-                      background: "var(--rs-bg-input)",
-                      color: "var(--rs-text-primary)",
-                    }}
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="issue-body"
-                    style={{
-                      display: "block",
-                      fontSize: 13,
-                      fontWeight: 600,
-                      marginBottom: 6,
-                    }}
-                  >
-                    Description
-                  </label>
-                  <textarea
-                    id="issue-body"
-                    rows={4}
-                    value={body}
-                    onChange={(e) => setBody(e.target.value)}
-                    placeholder="Details or reproduction steps..."
-                    style={{
-                      width: "100%",
-                      padding: "9px 12px",
-                      borderRadius: 8,
-                      border: "1px solid var(--rs-border)",
-                      background: "var(--rs-bg-input)",
-                      color: "var(--rs-text-primary)",
-                      resize: "vertical",
-                    }}
-                  />
-                </div>
-                <div>
-                  <button
-                    type="submit"
-                    className="rs-btn rs-btn-primary"
-                    disabled={createMutation.isPending}
-                  >
-                    {createMutation.isPending ? "Creating..." : "Create issue"}
-                  </button>
-                </div>
-              </form>
-            ) : null}
-
-            <section className="rs-card">
-              {issuesQuery.isPending ? (
-                <SkeletonList rows={4} label="Loading issues" />
-              ) : issuesApiErr ? (
-                <ErrorState
-                  message={issuesApiErr.message}
-                  onRetry={() => void issuesQuery.refetch()}
-                />
-              ) : filteredIssues.length === 0 ? (
-                <EmptyState
-                  title="No matching issues"
-                  description="Open a new issue or clear your filter to see issues."
-                />
-              ) : (
-                <ul
-                  style={{
-                    listStyle: "none",
-                    padding: 0,
-                    margin: 0,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 10,
-                  }}
-                >
-                  {filteredIssues.map((issue) => {
-                    const authorId =
-                      typeof issue.author === "object" ? issue.author.id : issue.author;
-                    const authorName = getOwnerUsername(issue.author);
-                    const canModify = Boolean(
-                      user?.id && (authorId === user.id || repoOwnerId === user.id)
-                    );
-
-                    return (
-                      <li
-                        key={issue.id}
+              return (
+                <li key={issue.id} className="rs-card">
+                  <div className="rs-issue-row">
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div
                         style={{
-                          padding: 14,
-                          borderRadius: 10,
-                          border: "1px solid var(--rs-border)",
-                          background: "var(--rs-bg-elevated)",
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          gap: 8,
+                          marginBottom: 6,
                         }}
                       >
-                        <div
+                        <Badge variant={issue.state === "open" ? "success" : "danger"}>
+                          {issue.state === "open" ? "Open" : "Closed"}
+                        </Badge>
+                        <strong style={{ fontSize: 16 }}>
+                          #{issue.number} {issue.title}
+                        </strong>
+                      </div>
+                      {issue.body ? (
+                        <p
                           style={{
-                            display: "flex",
-                            flexWrap: "wrap",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: 10,
+                            margin: "0 0 8px",
+                            color: "var(--rs-text-muted)",
+                            whiteSpace: "pre-wrap",
+                            fontSize: 14,
                           }}
                         >
-                          <div>
-                            <strong style={{ fontSize: 15 }}>
-                              #{issue.number} {issue.title}
-                            </strong>
-                            <div
-                              style={{
-                                fontSize: 12,
-                                color: "var(--rs-text-muted)",
-                                marginTop: 4,
-                              }}
-                            >
-                              Opened by @{authorName} · State: {issue.state}
-                            </div>
-                          </div>
+                          {issue.body}
+                        </p>
+                      ) : null}
+                      <div style={{ fontSize: 12, color: "var(--rs-text-muted)" }}>
+                        Opened by @{authorName}
+                        {issue.createdAt
+                          ? ` · ${formatRelativeTime(issue.createdAt)}`
+                          : ""}
+                      </div>
+                    </div>
 
-                          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                            <span className="rs-badge">{issue.state}</span>
-                            {canModify ? (
-                              <>
-                                <button
-                                  type="button"
-                                  className="rs-btn"
-                                  disabled={updateMutation.isPending}
-                                  onClick={() =>
-                                    handleToggleState(issue.number, issue.state)
-                                  }
-                                >
-                                  {issue.state === "open" ? "Close" : "Reopen"}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="rs-btn"
-                                  disabled={deleteMutation.isPending}
-                                  onClick={() => handleDeleteIssue(issue.number)}
-                                >
-                                  Delete
-                                </button>
-                              </>
-                            ) : null}
-                          </div>
-                        </div>
-                        {issue.body ? (
-                          <p
-                            style={{
-                              margin: "8px 0 0",
-                              fontSize: 14,
-                              color: "var(--rs-text-muted)",
-                            }}
-                          >
-                            {issue.body}
-                          </p>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-          </div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      {canEdit ? (
+                        <Button
+                          size="sm"
+                          disabled={updateMutation.isPending}
+                          onClick={() =>
+                            void handleToggleState(
+                              issue.number,
+                              issue.state === "open" ? "closed" : "open"
+                            )
+                          }
+                        >
+                          {issue.state === "open" ? "Close" : "Reopen"}
+                        </Button>
+                      ) : null}
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        disabled={deleteMutation.isPending}
+                        onClick={() => void handleDeleteIssue(issue.number)}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </main>
     </AppShell>

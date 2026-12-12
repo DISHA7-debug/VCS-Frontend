@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AdaptiveShell } from "../components/AppShell";
 import { Avatar } from "../components/ui/Avatar";
+import { Badge, Card } from "../components/ui/Primitives";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/StateViews";
 import { ContributionHeatmap } from "../components/user/ContributionHeatmap";
 import {
@@ -11,6 +12,13 @@ import {
 } from "../hooks/queries/useUserQueries";
 import { useAuth } from "../hooks/useAuth";
 import { toApiClientError } from "../lib/apiClient";
+import {
+  formatBytes,
+  formatDateShort,
+  formatRelativeTime,
+  getUtcDayRange,
+} from "../lib/format";
+import { usePageMeta } from "../lib/pageMeta";
 import { getOwnerUsername } from "../types/api";
 
 const ProfilePage: React.FC = () => {
@@ -18,9 +26,18 @@ const ProfilePage: React.FC = () => {
   const { user: currentUser } = useAuth();
   const targetUsername = routeUsername || currentUser?.username || "";
 
+  usePageMeta({
+    title: targetUsername ? `@${targetUsername} — RepoSphere` : "Profile — RepoSphere",
+    description: targetUsername
+      ? `Public repositories and contribution activity for @${targetUsername} on RepoSphere.`
+      : "User profile on RepoSphere.",
+  });
+
+  const yearRange = useMemo(() => getUtcDayRange(365), []);
+
   const userQuery = usePublicUserQuery(targetUsername);
   const reposQuery = useUserReposQuery(targetUsername);
-  const activityQuery = useUserActivityQuery(targetUsername);
+  const activityQuery = useUserActivityQuery(targetUsername, yearRange);
 
   const profile = userQuery.data;
   const repos = reposQuery.data?.items ?? [];
@@ -29,9 +46,9 @@ const ProfilePage: React.FC = () => {
     <AdaptiveShell>
       <main className="rs-page">
         {userQuery.isPending ? (
-          <div className="rs-card">
+          <Card>
             <SkeletonList rows={4} label="Loading profile" />
-          </div>
+          </Card>
         ) : userQuery.isError ? (
           <ErrorState
             title="Profile unavailable"
@@ -47,37 +64,44 @@ const ProfilePage: React.FC = () => {
 
               <h1 style={{ margin: "0 0 6px", fontSize: 24 }}>@{profile.username}</h1>
 
-              {profile.bio ? (
-                <p style={{ margin: "0 0 12px", color: "var(--rs-text-muted)" }}>
-                  {profile.bio}
-                </p>
-              ) : (
-                <p
-                  style={{
-                    margin: "0 0 12px",
-                    color: "var(--rs-text-muted)",
-                    fontSize: 14,
-                  }}
-                >
-                  No bio set yet.
-                </p>
-              )}
+              <p
+                style={{
+                  margin: "0 0 14px",
+                  color: "var(--rs-text-muted)",
+                  fontSize: profile.bio ? 15 : 14,
+                }}
+              >
+                {profile.bio || "No bio set yet."}
+              </p>
 
               <div
                 style={{
                   display: "flex",
                   flexWrap: "wrap",
                   gap: 8,
-                  marginBottom: 14,
+                  marginBottom: 16,
                 }}
               >
-                <span className="rs-badge">Repositories: {profile.counts.repos}</span>
+                <Badge variant="info">Repositories: {profile.counts.repos}</Badge>
+                <Badge variant="neutral">
+                  Storage: {formatBytes(profile.counts.storageBytes)}
+                </Badge>
                 {profile.createdAt ? (
-                  <span className="rs-badge">
-                    Joined {new Date(profile.createdAt).toLocaleDateString()}
-                  </span>
+                  <Badge variant="neutral">
+                    Joined {formatDateShort(profile.createdAt)}
+                  </Badge>
                 ) : null}
               </div>
+
+              {currentUser?.username === profile.username ? (
+                <Link
+                  to="/settings/profile"
+                  className="rs-btn rs-btn-sm"
+                  style={{ width: "100%", marginBottom: 12 }}
+                >
+                  Edit profile in Settings
+                </Link>
+              ) : null}
 
               <p
                 style={{
@@ -97,9 +121,9 @@ const ProfilePage: React.FC = () => {
               style={{ display: "flex", flexDirection: "column", gap: 20, minWidth: 0 }}
             >
               {activityQuery.isPending ? (
-                <div className="rs-card">
+                <Card>
                   <SkeletonList rows={3} label="Loading contribution activity" />
-                </div>
+                </Card>
               ) : activityQuery.isError ? (
                 <ErrorState
                   title="Could not load contribution activity"
@@ -114,10 +138,19 @@ const ProfilePage: React.FC = () => {
                 />
               ) : null}
 
-              <div className="rs-card">
-                <h2 style={{ margin: "0 0 14px", fontSize: 18 }}>Repositories</h2>
+              <Card>
+                <div className="rs-section-toolbar">
+                  <div>
+                    <div className="rs-mono-label" style={{ marginBottom: 4 }}>
+                      Codebases
+                    </div>
+                    <h2 style={{ margin: 0, fontSize: 18 }}>Repositories</h2>
+                  </div>
+                  <Badge variant="neutral">{repos.length} visible</Badge>
+                </div>
+
                 {reposQuery.isPending ? (
-                  <SkeletonList rows={3} label="Loading user repositories" />
+                  <SkeletonList rows={3} label="Loading repositories" />
                 ) : reposQuery.isError ? (
                   <ErrorState
                     message={toApiClientError(reposQuery.error).message}
@@ -126,55 +159,69 @@ const ProfilePage: React.FC = () => {
                 ) : repos.length === 0 ? (
                   <EmptyState
                     title="No visible repositories"
-                    description="Public repositories (and your own private ones) will appear here."
+                    description="No public repositories have been created yet."
                   />
                 ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div className="rs-repo-card-grid">
                     {repos.map((repo) => {
-                      const owner = getOwnerUsername(repo.owner);
+                      const repoOwner = getOwnerUsername(repo.owner);
                       return (
-                        <div
-                          key={repo.id}
-                          style={{
-                            padding: 12,
-                            borderRadius: 8,
-                            border: "1px solid var(--rs-border)",
-                            background: "var(--rs-bg-elevated)",
-                          }}
-                        >
+                        <Card key={repo.id} elevated className="rs-repo-mini-card">
+                          <div
+                            style={{
+                              display: "flex",
+                              flexWrap: "wrap",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              gap: 8,
+                              marginBottom: 6,
+                            }}
+                          >
+                            <Link
+                              to={`/${repoOwner}/${repo.name}`}
+                              style={{ fontWeight: 700, fontSize: 16 }}
+                            >
+                              {repo.name}
+                            </Link>
+                            <Badge
+                              variant={
+                                repo.visibility === "public" ? "success" : "warning"
+                              }
+                            >
+                              {repo.visibility}
+                            </Badge>
+                          </div>
+                          <p
+                            style={{
+                              margin: "0 0 10px",
+                              color: "var(--rs-text-muted)",
+                              fontSize: 13,
+                            }}
+                          >
+                            {repo.description || "No description provided."}
+                          </p>
                           <div
                             style={{
                               display: "flex",
                               flexWrap: "wrap",
                               justifyContent: "space-between",
                               gap: 8,
+                              fontSize: 12,
+                              color: "var(--rs-text-muted)",
                             }}
                           >
-                            <Link
-                              to={`/${owner}/${repo.name}`}
-                              style={{ fontWeight: 700 }}
-                            >
-                              {repo.name}
-                            </Link>
-                            <span className="rs-badge">{repo.visibility}</span>
+                            <span className="rs-mono">{repo.defaultBranch}</span>
+                            <span>{repo.openIssueCount} open issues</span>
+                            <span>
+                              {formatRelativeTime(repo.pushedAt ?? repo.updatedAt)}
+                            </span>
                           </div>
-                          {repo.description ? (
-                            <p
-                              style={{
-                                margin: "6px 0 0",
-                                fontSize: 14,
-                                color: "var(--rs-text-muted)",
-                              }}
-                            >
-                              {repo.description}
-                            </p>
-                          ) : null}
-                        </div>
+                        </Card>
                       );
                     })}
                   </div>
                 )}
-              </div>
+              </Card>
             </section>
           </div>
         ) : null}

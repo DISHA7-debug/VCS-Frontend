@@ -8,16 +8,18 @@ import {
   type CreateIssueInput,
   type UpdateIssueInput,
 } from "../../services/issueApi";
+import { useQueryAuthState } from "../useAuth";
 
 export function useRepoIssuesQuery(
   owner: string,
   name: string,
   state?: "open" | "closed"
 ) {
+  const { authReady, authScope } = useQueryAuthState();
   return useQuery({
-    queryKey: queryKeys.repos.issues(owner, name, state ?? "all"),
+    queryKey: [...queryKeys.repos.issues(owner, name, state ?? "all"), authScope],
     queryFn: () => listRepoIssues(owner, name, { state, limit: 50 }),
-    enabled: Boolean(owner && name),
+    enabled: authReady && Boolean(owner && name),
   });
 }
 

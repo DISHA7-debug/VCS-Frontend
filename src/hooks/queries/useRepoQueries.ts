@@ -20,27 +20,32 @@ import {
   type CreateRepoInput,
   type UpdateRepoInput,
 } from "../../services/repoApi";
+import { useQueryAuthState } from "../useAuth";
 
 export function usePublicReposQuery(q?: string) {
+  const { authReady, authScope } = useQueryAuthState();
   return useQuery({
-    queryKey: queryKeys.repos.publicList(q),
+    queryKey: [...queryKeys.repos.publicList(q), authScope],
     queryFn: () => listPublicRepos({ limit: 20, ...(q ? { q } : {}) }),
+    enabled: authReady,
   });
 }
 
 export function useRepoDetailQuery(owner: string, name: string) {
+  const { authReady, authScope } = useQueryAuthState();
   return useQuery({
-    queryKey: queryKeys.repos.detail(owner, name),
+    queryKey: [...queryKeys.repos.detail(owner, name), authScope],
     queryFn: () => getRepo(owner, name),
-    enabled: Boolean(owner && name),
+    enabled: authReady && Boolean(owner && name),
   });
 }
 
 export function useRepoBranchesQuery(owner: string, name: string) {
+  const { authReady, authScope } = useQueryAuthState();
   return useQuery({
-    queryKey: queryKeys.repos.branches(owner, name),
+    queryKey: [...queryKeys.repos.branches(owner, name), authScope],
     queryFn: () => listRepoBranches(owner, name),
-    enabled: Boolean(owner && name),
+    enabled: authReady && Boolean(owner && name),
   });
 }
 
@@ -51,8 +56,9 @@ export function useRepoCommitsInfiniteQuery(
   enabled = true,
   limit = 10
 ) {
+  const { authReady, authScope } = useQueryAuthState();
   return useInfiniteQuery({
-    queryKey: queryKeys.repos.commits(owner, name, branch),
+    queryKey: [...queryKeys.repos.commits(owner, name, branch), authScope],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       listRepoCommits(owner, name, {
@@ -61,7 +67,7 @@ export function useRepoCommitsInfiniteQuery(
         ...(pageParam ? { cursor: pageParam } : {}),
       }),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    enabled: Boolean(owner && name && enabled),
+    enabled: authReady && Boolean(owner && name && enabled),
   });
 }
 
@@ -70,18 +76,20 @@ export function useRepoCommitDetailQuery(
   name: string,
   hash: string | null
 ) {
+  const { authReady, authScope } = useQueryAuthState();
   return useQuery({
-    queryKey: queryKeys.repos.commitDetail(owner, name, hash ?? ""),
+    queryKey: [...queryKeys.repos.commitDetail(owner, name, hash ?? ""), authScope],
     queryFn: () => getRepoCommitDetail(owner, name, hash ?? ""),
-    enabled: Boolean(owner && name && hash),
+    enabled: authReady && Boolean(owner && name && hash),
   });
 }
 
 export function useCompareRefsQuery(owner: string, name: string, range: string | null) {
+  const { authReady, authScope } = useQueryAuthState();
   return useQuery({
-    queryKey: queryKeys.repos.compare(owner, name, range ?? ""),
+    queryKey: [...queryKeys.repos.compare(owner, name, range ?? ""), authScope],
     queryFn: () => compareRepoRefs(owner, name, range ?? ""),
-    enabled: Boolean(owner && name && range && range.includes("...")),
+    enabled: authReady && Boolean(owner && name && range && range.includes("...")),
   });
 }
 
@@ -92,10 +100,11 @@ export function useRepoTreeQuery(
   subPath: string,
   enabled = true
 ) {
+  const { authReady, authScope } = useQueryAuthState();
   return useQuery({
-    queryKey: queryKeys.repos.tree(owner, name, ref, subPath),
+    queryKey: [...queryKeys.repos.tree(owner, name, ref, subPath), authScope],
     queryFn: () => readRepoTree(owner, name, ref, subPath || undefined),
-    enabled: Boolean(owner && name && ref && enabled),
+    enabled: authReady && Boolean(owner && name && ref && enabled),
   });
 }
 
@@ -105,10 +114,11 @@ export function useRepoBlobQuery(
   ref: string,
   filePath: string | null
 ) {
+  const { authReady, authScope } = useQueryAuthState();
   return useQuery({
-    queryKey: queryKeys.repos.blob(owner, name, ref, filePath ?? ""),
+    queryKey: [...queryKeys.repos.blob(owner, name, ref, filePath ?? ""), authScope],
     queryFn: () => readRepoBlob(owner, name, ref, filePath ?? ""),
-    enabled: Boolean(owner && name && ref && filePath),
+    enabled: authReady && Boolean(owner && name && ref && filePath),
   });
 }
 
@@ -130,11 +140,15 @@ export function useCreateRepoMutation(ownerUsername?: string) {
 
 export function useUpdateRepoMutation(owner: string, name: string) {
   const queryClient = useQueryClient();
+  const { authScope } = useQueryAuthState();
 
   return useMutation({
     mutationFn: (input: UpdateRepoInput) => updateRepo(owner, name, input),
     onSuccess: async (updated) => {
-      queryClient.setQueryData(queryKeys.repos.detail(owner, name), updated);
+      queryClient.setQueryData(
+        [...queryKeys.repos.detail(owner, name), authScope],
+        updated
+      );
       await queryClient.invalidateQueries({
         queryKey: queryKeys.users.repos(owner),
       });

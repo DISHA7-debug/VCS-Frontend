@@ -3,6 +3,10 @@
     {
       "source": "/api/v1/:path*",
       "destination": "https://ca-reposphere-api.yellowbeach-06877e84.eastasia.azurecontainerapps.io/api/v1/:path*"
+    },
+    {
+      "source": "/((?!api/|assets/|favicon\\.|apple-touch-icon|og-image|robots\\.txt).*)",
+      "destination": "/index.html"
     }
   ],
   "headers": [

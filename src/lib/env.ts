@@ -6,11 +6,13 @@
 const configuredApiUrl = (import.meta.env.VITE_API_URL ?? "").trim().replace(/\/+$/, "");
 
 function resolveDefaultApiBaseUrl(): string {
+  if (typeof window !== "undefined" && window.location.hostname.endsWith(".vercel.app")) {
+    // Route Vercel deployments through the same-origin /api/v1 rewrite in vercel.json
+    // so stale VITE_API_URL project settings cannot bypass the proxy or trigger CSP blocks.
+    return "";
+  }
   if (configuredApiUrl) {
     return configuredApiUrl;
-  }
-  if (typeof window !== "undefined" && window.location.hostname.endsWith(".vercel.app")) {
-    return "";
   }
   return "http://localhost:3002";
 }

@@ -4,8 +4,18 @@
  * Vite inlines all VITE_* values into the public client bundle.
  */
 export const API_BASE_URL: string = (
-  import.meta.env.VITE_API_URL || "http://localhost:3002"
+  import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:3002" : "")
 ).replace(/\/+$/, "");
+
+export function getCliRemoteBaseUrl(): string {
+  if (API_BASE_URL) {
+    return API_BASE_URL;
+  }
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return window.location.origin.replace(/\/+$/, "");
+  }
+  return "https://vcs-frontend-five.vercel.app";
+}
 
 export const V1_API_PREFIX = "/api/v1";
 

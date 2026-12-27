@@ -3,9 +3,29 @@
  * Never store secrets or server keys in VITE_* environment variables because
  * Vite inlines all VITE_* values into the public client bundle.
  */
-export const API_BASE_URL: string = (
-  import.meta.env.VITE_API_URL || "http://localhost:3002"
-).replace(/\/+$/, "");
+const configuredApiUrl = (import.meta.env.VITE_API_URL ?? "").trim().replace(/\/+$/, "");
+
+function resolveDefaultApiBaseUrl(): string {
+  if (configuredApiUrl) {
+    return configuredApiUrl;
+  }
+  if (typeof window !== "undefined" && window.location.hostname.endsWith(".vercel.app")) {
+    return "";
+  }
+  return "http://localhost:3002";
+}
+
+export const API_BASE_URL: string = resolveDefaultApiBaseUrl();
+
+export function getCliRemoteBaseUrl(): string {
+  if (API_BASE_URL) {
+    return API_BASE_URL;
+  }
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return window.location.origin.replace(/\/+$/, "");
+  }
+  return "https://vcs-frontend-five.vercel.app";
+}
 
 export const V1_API_PREFIX = "/api/v1";
 

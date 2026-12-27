@@ -31,9 +31,9 @@ import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
 import { toApiClientError } from "../lib/apiClient";
 import {
-  API_BASE_URL,
   CLI_SOURCE_INSTALL_DOCS_URL,
   SHOW_PACKAGE_INSTALL_CMD,
+  getCliRemoteBaseUrl,
 } from "../lib/env";
 import { formatRelativeTime, shortHash } from "../lib/format";
 import { usePageMeta } from "../lib/pageMeta";
@@ -204,24 +204,24 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
     repoApiErr && (repoApiErr.status === 404 || repoApiErr.code === "NOT_FOUND")
   );
 
-  const cliSetupCommands = useMemo(
-    () => [
+  const cliSetupCommands = useMemo(() => {
+    const cliApiOrigin = getCliRemoteBaseUrl();
+    return [
       {
         label: "1. Authenticate the CLI",
-        command: `reposphere login --api ${API_BASE_URL} --token-stdin`,
+        command: `reposphere login --api ${cliApiOrigin} --token-stdin`,
       },
       {
         label: "2. Initialize this repository locally",
-        command: `reposphere init --remote ${API_BASE_URL}/${owner}/${name} --branch ${activeBranch}`,
+        command: `reposphere init --remote ${cliApiOrigin}/${owner}/${name} --branch ${activeBranch}`,
       },
       {
         label: "3. Stage, commit, and push",
         command:
           'reposphere add .\nreposphere commit -m "Initial commit"\nreposphere push',
       },
-    ],
-    [activeBranch, name, owner]
-  );
+    ];
+  }, [activeBranch, name, owner]);
 
   const handleCopyCommand = async (text: string) => {
     try {

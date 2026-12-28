@@ -131,7 +131,9 @@ describe("PR 1b-ii RepoDetailsPage and IssuesPage", () => {
     expect(container.querySelector("script")).toBeNull();
 
     fireEvent.click(screen.getByRole("tab", { name: "Pull Requests" }));
-    expect(screen.getByText("Pull Requests coming soon")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("group", { name: "Pull request filter" })
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
     fireEvent.change(screen.getByLabelText("Description"), {

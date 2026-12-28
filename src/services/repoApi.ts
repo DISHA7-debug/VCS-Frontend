@@ -5,8 +5,10 @@ import type {
   CompareRefsDto,
   CursorListResponse,
   RepoBranchDto,
+  RepoCollaboratorDto,
   RepoCommitDetailDto,
   RepoCommitDto,
+  RepoStarStateDto,
   SafeRepoDto,
   TreeReadDto,
 } from "../types/api";
@@ -145,4 +147,61 @@ export async function compareRepoRefs(
     `${repoBasePath(owner, name)}/compare/${encodeURIComponent(range)}`
   );
   return data;
+}
+
+export async function getRepoStar(
+  owner: string,
+  name: string
+): Promise<RepoStarStateDto> {
+  const { data } = await apiClient.get<RepoStarStateDto>(
+    `${repoBasePath(owner, name)}/star`
+  );
+  return data;
+}
+
+export async function starRepo(owner: string, name: string): Promise<RepoStarStateDto> {
+  const { data } = await apiClient.put<RepoStarStateDto>(
+    `${repoBasePath(owner, name)}/star`
+  );
+  return data;
+}
+
+export async function unstarRepo(owner: string, name: string): Promise<RepoStarStateDto> {
+  const { data } = await apiClient.delete<RepoStarStateDto>(
+    `${repoBasePath(owner, name)}/star`
+  );
+  return data;
+}
+
+export async function listRepoCollaborators(
+  owner: string,
+  name: string
+): Promise<RepoCollaboratorDto[]> {
+  const { data } = await apiClient.get<{ collaborators: RepoCollaboratorDto[] }>(
+    `${repoBasePath(owner, name)}/collaborators`
+  );
+  return data.collaborators;
+}
+
+export async function upsertRepoCollaborator(
+  owner: string,
+  name: string,
+  username: string,
+  role: "read" | "write"
+): Promise<RepoCollaboratorDto[]> {
+  const { data } = await apiClient.put<{ collaborators: RepoCollaboratorDto[] }>(
+    `${repoBasePath(owner, name)}/collaborators/${encodeURIComponent(username)}`,
+    { role }
+  );
+  return data.collaborators;
+}
+
+export async function removeRepoCollaborator(
+  owner: string,
+  name: string,
+  username: string
+): Promise<void> {
+  await apiClient.delete(
+    `${repoBasePath(owner, name)}/collaborators/${encodeURIComponent(username)}`
+  );
 }

@@ -213,6 +213,88 @@ export interface CreatePatResponse {
   personalAccessToken: PersonalAccessTokenDto;
 }
 
+export interface RepoStarStateDto {
+  starred: boolean;
+  starCount: number;
+}
+
+export interface UserFollowStateDto {
+  following: boolean;
+  followersCount: number;
+  followingCount: number;
+}
+
+export interface RepoCollaboratorDto {
+  userId: string;
+  username: string;
+  role: "read" | "write";
+}
+
+export interface SearchResultsDto {
+  query: string;
+  repos: CursorListResponse<SafeRepoDto>;
+  users: CursorListResponse<SafeUserDto>;
+}
+
+export interface IssueCommentDto {
+  id: string;
+  issue: string;
+  repo: string;
+  author: SafeIssueAuthorDto | string;
+  body: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type PullRequestState = "open" | "merged" | "closed";
+
+export interface PullRequestDto {
+  id: string;
+  repo: string;
+  number: number;
+  title: string;
+  body: string;
+  state: PullRequestState;
+  sourceBranch: string;
+  targetBranch: string;
+  headHash: string;
+  baseHash: string;
+  author: SafeIssueAuthorDto | string;
+  mergedBy: SafeIssueAuthorDto | string | null;
+  mergedAt: string | null;
+  closedAt: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PullRequestDetailDto {
+  pullRequest: PullRequestDto;
+  fastForwardable: boolean;
+}
+
+export type NotificationType =
+  | "repo.starred"
+  | "user.followed"
+  | "issue.commented"
+  | "pull_request.opened"
+  | "pull_request.merged";
+
+export interface NotificationDto {
+  id: string;
+  type: NotificationType;
+  title: string;
+  link: string;
+  actor: SafeIssueAuthorDto | string | null;
+  readAt: string | null;
+  createdAt?: string;
+}
+
+export interface NotificationsListResponse {
+  items: NotificationDto[];
+  nextCursor: string | null;
+  unreadCount: number;
+}
+
 export function getOwnerUsername(
   owner: SafeRepoOwnerDto | SafeIssueAuthorDto | string
 ): string {

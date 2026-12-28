@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { usePublicReposQuery } from "../hooks/queries/useRepoQueries";
+import { useSearchPlatformQuery } from "../hooks/queries/useNotificationQueries";
 import { useUserReposQuery } from "../hooks/queries/useUserQueries";
 import { useAuth } from "../hooks/useAuth";
 import { useAppTheme } from "../hooks/useTheme";
@@ -26,7 +27,7 @@ interface CommandPaletteProps {
 
 interface PaletteEntry {
   id: string;
-  section: "Recent" | "Repositories" | "Actions";
+  section: "Recent" | "Repositories" | "Users" | "Actions";
   title: string;
   subtitle: string;
   badge?: string;
@@ -56,6 +57,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const userReposQuery = useUserReposQuery(user?.username);
   const publicReposQuery = usePublicReposQuery(trimmed || undefined);
+  const searchQuery = useSearchPlatformQuery(trimmed, "users");
+  const searchUsers = searchQuery.data?.users;
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -120,6 +123,23 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               to: targetPath,
             });
             navigate(targetPath);
+            onClose();
+          },
+        });
+      }
+    }
+
+    if (scope === "all" && normalized.length > 0) {
+      const matchedUsers = searchUsers?.items ?? [];
+      for (const dev of matchedUsers) {
+        items.push({
+          id: `user:${dev.username}`,
+          section: "Users",
+          title: `@${dev.username}`,
+          subtitle: dev.bio || `${dev.counts.repos} repositories`,
+          badge: "User",
+          onSelect: () => {
+            navigate(`/${dev.username}`);
             onClose();
           },
         });
@@ -234,6 +254,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     publicReposQuery.data?.items,
     recentItems,
     scope,
+    searchUsers,
     theme,
     toggleTheme,
     user,

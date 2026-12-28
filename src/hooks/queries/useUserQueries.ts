@@ -1,6 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../../lib/queryKeys";
-import { getPublicUser, getUserActivity, listUserRepos } from "../../services/userApi";
+import {
+  followUser,
+  getPublicUser,
+  getUserActivity,
+  getUserFollow,
+  listUserRepos,
+  unfollowUser,
+} from "../../services/userApi";
 import { useQueryAuthState } from "../useAuth";
 
 export function usePublicUserQuery(username?: string) {
@@ -36,5 +43,33 @@ export function useUserActivityQuery(
     ],
     queryFn: () => getUserActivity(normalized, params),
     enabled: authReady && normalized.length > 0,
+  });
+}
+
+export function useUserFollowQuery(username?: string) {
+  const { authReady, authScope } = useQueryAuthState();
+  const normalized = username?.trim().toLowerCase() ?? "";
+  return useQuery({
+    queryKey: [...queryKeys.users.follow(normalized), authScope],
+    queryFn: () => getUserFollow(normalized),
+    enabled: authReady && normalized.length > 0,
+  });
+}
+
+export function useToggleUserFollowMutation(username: string) {
+  const queryClient = useQueryClient();
+  const normalized = username.trim().toLowerCase();
+
+  return useMutation({
+    mutationFn: (currentlyFollowing: boolean) =>
+      currentlyFollowing ? unfollowUser(normalized) : followUser(normalized),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.users.follow(normalized),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.users.detail(normalized),
+      });
+    },
   });
 }

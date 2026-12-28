@@ -11,6 +11,7 @@ import type {
   SessionInfoDto,
   UpdateMePayload,
   UserActivityDto,
+  UserFollowStateDto,
 } from "../types/api";
 
 export async function getPublicUser(username: string): Promise<SafeUserDto> {
@@ -85,4 +86,30 @@ export async function createPersonalAccessToken(
 
 export async function revokePersonalAccessToken(id: string): Promise<void> {
   await apiClient.delete(`${V1_API_PREFIX}/me/tokens/${encodeURIComponent(id)}`);
+}
+
+export async function getUserFollow(username: string): Promise<UserFollowStateDto> {
+  const { data } = await apiClient.get<UserFollowStateDto>(
+    `${V1_API_PREFIX}/users/${encodeURIComponent(username)}/follow`
+  );
+  return data;
+}
+
+export async function followUser(
+  username: string
+): Promise<{ following: boolean; followersCount: number }> {
+  const { data } = await apiClient.put<{ following: boolean; followersCount: number }>(
+    `${V1_API_PREFIX}/users/${encodeURIComponent(username)}/follow`
+  );
+  return data;
+}
+
+export async function unfollowUser(
+  username: string
+): Promise<{ following: boolean; followersCount: number }> {
+  const { data } = await apiClient.delete<{
+    following: boolean;
+    followersCount: number;
+  }>(`${V1_API_PREFIX}/users/${encodeURIComponent(username)}/follow`);
+  return data;
 }

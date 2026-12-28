@@ -11,8 +11,11 @@ import {
 } from "../components/ui/Primitives";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/StateViews";
 import {
+  useCreateIssueCommentMutation,
   useCreateIssueMutation,
+  useDeleteIssueCommentMutation,
   useDeleteIssueMutation,
+  useIssueCommentsQuery,
   useRepoIssuesQuery,
   useUpdateIssueMutation,
 } from "../hooks/queries/useIssueQueries";
@@ -24,6 +27,144 @@ import { toApiClientError } from "../lib/apiClient";
 import { formatRelativeTime } from "../lib/format";
 import { usePageMeta } from "../lib/pageMeta";
 import { getOwnerUsername } from "../types/api";
+
+const IssueCommentsThread: React.FC<{
+  owner: string;
+  repoName: string;
+  issueNumber: number;
+  repoOwnerId?: string;
+}> = ({ owner, repoName, issueNumber, repoOwnerId }) => {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [commentBody, setCommentBody] = useState("");
+  const commentsQuery = useIssueCommentsQuery(owner, repoName, issueNumber);
+  const createComment = useCreateIssueCommentMutation(owner, repoName, issueNumber);
+  const deleteComment = useDeleteIssueCommentMutation(owner, repoName, issueNumber);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commentBody.trim()) {
+      toast.error("Comment cannot be empty.");
+      return;
+    }
+    try {
+      await createComment.mutateAsync(commentBody.trim());
+      setCommentBody("");
+      toast.success("Comment posted.");
+    } catch (err) {
+      toast.error(toApiClientError(err).message);
+    }
+  };
+
+  return (
+    <div
+      style={{
+        marginTop: 12,
+        paddingTop: 12,
+        borderTop: "1px solid var(--rs-border)",
+        display: "flex",
+        flexDirection: "column",
+        gap: 10,
+      }}
+    >
+      {commentsQuery.isPending ? (
+        <SkeletonList rows={2} label="Loading comments" />
+      ) : commentsQuery.isError ? (
+        <ErrorState
+          title="Unable to load comments"
+          message={toApiClientError(commentsQuery.error).message}
+          onRetry={() => void commentsQuery.refetch()}
+        />
+      ) : (commentsQuery.data?.items ?? []).length === 0 ? (
+        <p style={{ margin: 0, fontSize: 13, color: "var(--rs-text-muted)" }}>
+          No comments yet.
+        </p>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {(commentsQuery.data?.items ?? []).map((c) => {
+            const cAuthorId = typeof c.author === "object" ? c.author.id : c.author;
+            const cAuthorName =
+              typeof c.author === "object" ? c.author.username : c.author;
+            const canDeleteComment = Boolean(
+              user?.id && (user.id === cAuthorId || user.id === repoOwnerId)
+            );
+            return (
+              <div
+                key={c.id}
+                className="rs-card-elevated"
+                style={{
+                  padding: "8px 12px",
+                  borderRadius: "var(--rs-radius-md)",
+                  border: "1px solid var(--rs-border)",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  gap: 10,
+                  alignItems: "flex-start",
+                }}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: "var(--rs-text-muted)",
+                      marginBottom: 4,
+                    }}
+                  >
+                    <strong>@{cAuthorName}</strong>
+                    {c.createdAt ? ` · ${formatRelativeTime(c.createdAt)}` : ""}
+                  </div>
+                  <p style={{ margin: 0, fontSize: 14, whiteSpace: "pre-wrap" }}>
+                    {c.body}
+                  </p>
+                </div>
+                {canDeleteComment ? (
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    loading={deleteComment.isPending}
+                    onClick={() =>
+                      void deleteComment
+                        .mutateAsync(c.id)
+                        .then(() => toast.success("Comment deleted."))
+                        .catch((err) => toast.error(toApiClientError(err).message))
+                    }
+                  >
+                    Delete
+                  </Button>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {user ? (
+        <form
+          onSubmit={handleSubmit}
+          style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end" }}
+        >
+          <div style={{ flex: "1 1 240px" }}>
+            <Input
+              id={`comment-input-${issueNumber}`}
+              label="Add a comment"
+              value={commentBody}
+              onChange={(e) => setCommentBody(e.target.value)}
+              placeholder="Write a comment..."
+            />
+          </div>
+          <Button
+            type="submit"
+            size="sm"
+            variant="primary"
+            loading={createComment.isPending}
+          >
+            Comment
+          </Button>
+        </form>
+      ) : null}
+    </div>
+  );
+};
 
 const IssuesPage: React.FC = () => {
   const { owner: paramOwner, name: paramName } = useParams<{
@@ -70,6 +211,8 @@ const IssuesPage: React.FC = () => {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [labelsInput, setLabelsInput] = useState("");
+  const [expandedIssueNumber, setExpandedIssueNumber] = useState<number | null>(null);
 
   const repoDetailQuery = useRepoDetailQuery(owner, repoName);
   const issuesQuery = useRepoIssuesQuery(
@@ -96,9 +239,9 @@ const IssuesPage: React.FC = () => {
     issuesApiErr && (issuesApiErr.status === 404 || issuesApiErr.code === "NOT_FOUND")
   );
   const repoOwnerId =
-    repoDetailQuery.data && typeof repoDetailQuery.data.owner === "object"
-      ? repoDetailQuery.data.owner.id
-      : repoDetailQuery.data?.owner;
+    typeof repoDetailQuery.data?.owner === "string"
+      ? repoDetailQuery.data.owner
+      : repoDetailQuery.data?.owner?.id;
 
   const handleCreateIssue = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,13 +255,19 @@ const IssuesPage: React.FC = () => {
     }
 
     try {
+      const parsedLabels = labelsInput
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
       await createMutation.mutateAsync({
         title: title.trim(),
         ...(body.trim() ? { body: body.trim() } : {}),
+        ...(parsedLabels.length > 0 ? { labels: parsedLabels } : {}),
       });
       toast.success("Issue created.");
       setTitle("");
       setBody("");
+      setLabelsInput("");
       setShowCreateForm(false);
     } catch (err) {
       toast.error(toApiClientError(err).message);
@@ -277,6 +426,13 @@ const IssuesPage: React.FC = () => {
                 onChange={(e) => setBody(e.target.value)}
                 placeholder="Describe steps to reproduce or acceptance criteria..."
               />
+              <Input
+                id="issue-labels"
+                label="Labels (comma-separated)"
+                value={labelsInput}
+                onChange={(e) => setLabelsInput(e.target.value)}
+                placeholder="bug, storage"
+              />
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                 <Button variant="ghost" onClick={() => setShowCreateForm(false)}>
                   Cancel
@@ -354,6 +510,11 @@ const IssuesPage: React.FC = () => {
                         <strong style={{ fontSize: 16 }}>
                           #{issue.number} {issue.title}
                         </strong>
+                        {issue.labels.map((label) => (
+                          <Badge key={label} variant="info">
+                            {label}
+                          </Badge>
+                        ))}
                       </div>
                       {issue.body ? (
                         <p
@@ -376,6 +537,18 @@ const IssuesPage: React.FC = () => {
                     </div>
 
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          setExpandedIssueNumber((curr) =>
+                            curr === issue.number ? null : issue.number
+                          )
+                        }
+                      >
+                        {expandedIssueNumber === issue.number
+                          ? "Hide comments"
+                          : "Comments"}
+                      </Button>
                       {canEdit ? (
                         <Button
                           size="sm"
@@ -400,6 +573,15 @@ const IssuesPage: React.FC = () => {
                       </Button>
                     </div>
                   </div>
+
+                  {expandedIssueNumber === issue.number ? (
+                    <IssueCommentsThread
+                      owner={owner}
+                      repoName={repoName}
+                      issueNumber={issue.number}
+                      repoOwnerId={repoOwnerId}
+                    />
+                  ) : null}
                 </li>
               );
             })}

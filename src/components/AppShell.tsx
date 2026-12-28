@@ -4,6 +4,7 @@ import brandLogo from "../assets/brand-logo.svg";
 import { useAuth } from "../hooks/useAuth";
 import { useAppTheme } from "../hooks/useTheme";
 import { CommandPalette, type RecentPaletteItem } from "./CommandPalette";
+import { NotificationBell } from "./NotificationBell";
 import { Button } from "./ui/Primitives";
 import Navbar from "./Navbar";
 import "./appShell.css";
@@ -199,6 +200,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
 
           <div className="rs-topbar-right">
+            {user ? <NotificationBell /> : null}
             <Button
               size="sm"
               onClick={toggleTheme}

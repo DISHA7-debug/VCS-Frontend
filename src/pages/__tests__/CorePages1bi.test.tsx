@@ -180,15 +180,20 @@ describe("PR 1b-i migrated pages", () => {
     expect(await screen.findByText("Repo Landed")).toBeInTheDocument();
   });
 
-  it("renders ProfilePage with real activity data and no fake follower numbers", async () => {
+  it("renders ProfilePage with real activity data and follower/following counts", async () => {
     vi.spyOn(userApi, "getPublicUser").mockResolvedValue({
       id: "u1",
       username: "alice",
       emailVerified: true,
       role: "user",
       bio: "Systems builder",
-      counts: { followers: 0, following: 0, repos: 1, storageBytes: 0 },
+      counts: { followers: 3, following: 2, repos: 1, storageBytes: 0 },
       createdAt: "2026-01-15T00:00:00.000Z",
+    });
+    vi.spyOn(userApi, "getUserFollow").mockResolvedValue({
+      following: false,
+      followersCount: 3,
+      followingCount: 2,
     });
     vi.spyOn(userApi, "listUserRepos").mockResolvedValue({
       items: [
@@ -225,10 +230,10 @@ describe("PR 1b-i migrated pages", () => {
     expect(await screen.findByText("@alice")).toBeInTheDocument();
     expect(screen.getByText("14 commits in window")).toBeInTheDocument();
     expect(screen.getByText("alpha")).toBeInTheDocument();
+    expect(await screen.findByText("3 Followers")).toBeInTheDocument();
+    expect(screen.getByText("2 Following")).toBeInTheDocument();
     expect(
-      screen.getByText("Follow & social graph controls coming soon.")
+      screen.getByRole("link", { name: "Edit profile in Settings" })
     ).toBeInTheDocument();
-    expect(screen.queryByText("Followers")).not.toBeInTheDocument();
-    expect(screen.queryByText("Following")).not.toBeInTheDocument();
   });
 });

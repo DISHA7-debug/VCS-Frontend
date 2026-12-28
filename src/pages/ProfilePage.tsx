@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AdaptiveShell } from "../components/AppShell";
 import { Avatar } from "../components/ui/Avatar";
-import { Badge, Card } from "../components/ui/Primitives";
+import { Badge, Button, Card } from "../components/ui/Primitives";
 import {
   EmptyState,
   ErrorState,
@@ -12,10 +12,13 @@ import {
 import { ContributionHeatmap } from "../components/user/ContributionHeatmap";
 import {
   usePublicUserQuery,
+  useToggleUserFollowMutation,
   useUserActivityQuery,
+  useUserFollowQuery,
   useUserReposQuery,
 } from "../hooks/queries/useUserQueries";
 import { useAuth } from "../hooks/useAuth";
+import { useToast } from "../hooks/useToast";
 import { toApiClientError } from "../lib/apiClient";
 import {
   formatBytes,
@@ -29,6 +32,7 @@ import { getOwnerUsername } from "../types/api";
 const ProfilePage: React.FC = () => {
   const { username: routeUsername } = useParams<{ username?: string }>();
   const { user: currentUser } = useAuth();
+  const toast = useToast();
   const targetUsername = routeUsername || currentUser?.username || "";
 
   usePageMeta({
@@ -41,11 +45,36 @@ const ProfilePage: React.FC = () => {
   const yearRange = useMemo(() => getUtcDayRange(365), []);
 
   const userQuery = usePublicUserQuery(targetUsername);
+  const followQuery = useUserFollowQuery(targetUsername);
+  const toggleFollowMutation = useToggleUserFollowMutation(targetUsername);
   const reposQuery = useUserReposQuery(targetUsername);
   const activityQuery = useUserActivityQuery(targetUsername, yearRange);
 
   const profile = userQuery.data;
   const repos = reposQuery.data?.items ?? [];
+  const followersCount =
+    followQuery.data?.followersCount ?? profile?.counts.followers ?? 0;
+  const followingCount =
+    followQuery.data?.followingCount ?? profile?.counts.following ?? 0;
+
+  const handleToggleFollow = async () => {
+    if (!currentUser) {
+      toast.info("Sign in to follow developers.");
+      return;
+    }
+    try {
+      const next = await toggleFollowMutation.mutateAsync(
+        Boolean(followQuery.data?.following)
+      );
+      toast.success(
+        next.following
+          ? `Following @${profile?.username}`
+          : `Unfollowed @${profile?.username}`
+      );
+    } catch (err) {
+      toast.error(toApiClientError(err).message);
+    }
+  };
 
   return (
     <AdaptiveShell>
@@ -113,6 +142,8 @@ const ProfilePage: React.FC = () => {
                 }}
               >
                 <Badge variant="info">Repositories: {profile.counts.repos}</Badge>
+                <Badge variant="neutral">{followersCount} Followers</Badge>
+                <Badge variant="neutral">{followingCount} Following</Badge>
                 <Badge variant="neutral">
                   Storage: {formatBytes(profile.counts.storageBytes)}
                 </Badge>
@@ -131,20 +162,25 @@ const ProfilePage: React.FC = () => {
                 >
                   Edit profile in Settings
                 </Link>
-              ) : null}
-
-              <p
-                style={{
-                  margin: 0,
-                  padding: "8px 10px",
-                  borderRadius: 8,
-                  border: "1px dashed var(--rs-border)",
-                  color: "var(--rs-text-muted)",
-                  fontSize: 13,
-                }}
-              >
-                Follow & social graph controls coming soon.
-              </p>
+              ) : currentUser ? (
+                <Button
+                  size="sm"
+                  variant={followQuery.data?.following ? "default" : "primary"}
+                  loading={toggleFollowMutation.isPending}
+                  onClick={() => void handleToggleFollow()}
+                  style={{ width: "100%", marginBottom: 12 }}
+                >
+                  {followQuery.data?.following ? "Following" : "Follow"}
+                </Button>
+              ) : (
+                <Link
+                  to="/login"
+                  className="rs-btn rs-btn-sm rs-btn-primary"
+                  style={{ width: "100%", marginBottom: 12 }}
+                >
+                  Sign in to follow
+                </Link>
+              )}
             </aside>
 
             <section

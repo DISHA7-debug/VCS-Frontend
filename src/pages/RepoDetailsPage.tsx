@@ -21,6 +21,16 @@ const MarkdownReadme = React.lazy(() =>
     default: m.MarkdownReadme,
   }))
 );
+const PullRequestsPanel = React.lazy(() =>
+  import("../components/repo/PullRequestsPanel").then((m) => ({
+    default: m.PullRequestsPanel,
+  }))
+);
+const CollaboratorsSection = React.lazy(() =>
+  import("../components/repo/CollaboratorsSection").then((m) => ({
+    default: m.CollaboratorsSection,
+  }))
+);
 import {
   useCompareRefsQuery,
   useDeleteRepoMutation,
@@ -29,7 +39,9 @@ import {
   useRepoCommitDetailQuery,
   useRepoCommitsInfiniteQuery,
   useRepoDetailQuery,
+  useRepoStarQuery,
   useRepoTreeQuery,
+  useToggleRepoStarMutation,
   useUpdateRepoMutation,
 } from "../hooks/queries/useRepoQueries";
 import { useAuth } from "../hooks/useAuth";
@@ -198,6 +210,21 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
 
   const updateRepoMutation = useUpdateRepoMutation(owner, name);
   const deleteRepoMutation = useDeleteRepoMutation(owner, name);
+  const starQuery = useRepoStarQuery(owner, name);
+  const toggleStarMutation = useToggleRepoStarMutation(owner, name);
+
+  const handleToggleStar = async () => {
+    if (!user) {
+      toast.info("Sign in to star repositories.");
+      return;
+    }
+    try {
+      const next = await toggleStarMutation.mutateAsync(Boolean(starQuery.data?.starred));
+      toast.success(next.starred ? "Repository starred." : "Removed star.");
+    } catch (err) {
+      toast.error(toApiClientError(err).message);
+    }
+  };
 
   const ownerId = repo && typeof repo.owner === "object" ? repo.owner.id : repo?.owner;
   const isOwner = Boolean(user?.id && ownerId && user.id === ownerId);
@@ -355,7 +382,15 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
                   <Link to={`/${owner}/${name}/issues`} className="rs-btn rs-btn-sm">
                     Issues ({repo.openIssueCount})
                   </Link>
-                  <Badge variant="neutral">Starring coming soon</Badge>
+                  <Button
+                    size="sm"
+                    variant={starQuery.data?.starred ? "primary" : "default"}
+                    loading={toggleStarMutation.isPending}
+                    onClick={() => void handleToggleStar()}
+                  >
+                    {starQuery.data?.starred ? "★ Starred" : "☆ Star"} (
+                    {starQuery.data?.starCount ?? repo.starCount})
+                  </Button>
                 </div>
               </div>
 
@@ -875,11 +910,23 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
             ) : null}
 
             {activeTab === "pulls" ? (
-              <EmptyState
-                illustration="empty-repo"
-                title="Pull Requests coming soon"
-                description="Branch comparison and pull request reviews will be enabled in a future release."
-              />
+              <Suspense
+                fallback={
+                  <Card>
+                    <SkeletonList rows={3} label="Loading pull requests" />
+                  </Card>
+                }
+              >
+                <PullRequestsPanel
+                  owner={owner}
+                  name={name}
+                  branches={branches}
+                  isOwner={isOwner}
+                  onOpenCompare={(baseHash, headHash) =>
+                    openParentCompare(baseHash, headHash)
+                  }
+                />
+              </Suspense>
             ) : null}
 
             {activeTab === "settings" && isOwner ? (
@@ -927,6 +974,12 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
                       </Button>
                     </div>
                   </form>
+
+                  <Suspense
+                    fallback={<SkeletonList rows={2} label="Loading collaborators" />}
+                  >
+                    <CollaboratorsSection owner={owner} name={name} />
+                  </Suspense>
 
                   <div
                     style={{

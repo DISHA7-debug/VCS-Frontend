@@ -19,6 +19,14 @@ function resolveDefaultApiBaseUrl(): string {
 
 export const API_BASE_URL: string = resolveDefaultApiBaseUrl();
 
+const configuredRealtimeUrl = (import.meta.env.VITE_REALTIME_URL ?? "")
+  .trim()
+  .replace(/\/+$/, "");
+
+// On same-origin Vercel rewrites (where API_BASE_URL is ""), HTTP proxies via vercel.json
+// do not upgrade WebSockets; skip Socket.IO unless an explicit VITE_REALTIME_URL is configured.
+export const REALTIME_BASE_URL: string = configuredRealtimeUrl || API_BASE_URL;
+
 export function getCliRemoteBaseUrl(): string {
   if (API_BASE_URL) {
     return API_BASE_URL;

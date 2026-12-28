@@ -11,12 +11,18 @@ import {
   deleteRepo,
   getRepo,
   getRepoCommitDetail,
+  getRepoStar,
   listPublicRepos,
   listRepoBranches,
+  listRepoCollaborators,
   listRepoCommits,
   readRepoBlob,
   readRepoTree,
+  removeRepoCollaborator,
+  starRepo,
+  unstarRepo,
   updateRepo,
+  upsertRepoCollaborator,
   type CreateRepoInput,
   type UpdateRepoInput,
 } from "../../services/repoApi";
@@ -173,6 +179,66 @@ export function useDeleteRepoMutation(owner: string, name: string) {
       });
       queryClient.removeQueries({
         queryKey: queryKeys.repos.detail(owner, name),
+      });
+    },
+  });
+}
+
+export function useRepoStarQuery(owner: string, name: string) {
+  const { authReady, authScope } = useQueryAuthState();
+  return useQuery({
+    queryKey: [...queryKeys.repos.star(owner, name), authScope],
+    queryFn: () => getRepoStar(owner, name),
+    enabled: authReady && Boolean(owner && name),
+  });
+}
+
+export function useToggleRepoStarMutation(owner: string, name: string) {
+  const queryClient = useQueryClient();
+  const { authScope } = useQueryAuthState();
+
+  return useMutation({
+    mutationFn: (currentlyStarred: boolean) =>
+      currentlyStarred ? unstarRepo(owner, name) : starRepo(owner, name),
+    onSuccess: async (result) => {
+      queryClient.setQueryData([...queryKeys.repos.star(owner, name), authScope], result);
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.repos.detail(owner, name),
+      });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.repos.publicList() });
+    },
+  });
+}
+
+export function useRepoCollaboratorsQuery(owner: string, name: string, enabled = true) {
+  const { authReady, authScope } = useQueryAuthState();
+  return useQuery({
+    queryKey: [...queryKeys.repos.collaborators(owner, name), authScope],
+    queryFn: () => listRepoCollaborators(owner, name),
+    enabled: authReady && Boolean(owner && name && enabled),
+  });
+}
+
+export function useUpsertCollaboratorMutation(owner: string, name: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { username: string; role: "read" | "write" }) =>
+      upsertRepoCollaborator(owner, name, params.username, params.role),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.repos.collaborators(owner, name),
+      });
+    },
+  });
+}
+
+export function useRemoveCollaboratorMutation(owner: string, name: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (username: string) => removeRepoCollaborator(owner, name, username),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.repos.collaborators(owner, name),
       });
     },
   });

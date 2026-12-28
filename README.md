@@ -1,175 +1,86 @@
-# 🌐 RepoSphere (VCS Frontend) 🚀
+# RepoSphere Frontend
 
-RepoSphere is a GitHub-inspired **frontend web application** that simulates a modern version-control platform UI.  
-It allows users to **sign up / login**, manage repositories, track issues, and view profiles — all inside a clean workspace-style dashboard.
+![CI](https://github.com/DISHA7-debug/VCS-Frontend/actions/workflows/ci.yml/badge.svg)
 
-This project is built using **React + Vite** and deployed on **AWS Amplify**, connected to a live backend deployed on **Render**.
-
----
-
-## 🌐 Live Demo Links
-
-✅ **Frontend :** https://vcs-frontend-five.vercel.app/  
-✅ **Backend (Render):** https://vcs-backend-ynkn.onrender.com  
+GitHub-style **React 19 + TypeScript** web interface for RepoSphere: browse repositories, inspect commits and unified diffs, manage issues & fast-forward pull requests, track real-time notifications, and manage personal access tokens without ever storing secrets in Web Storage.
 
 ---
 
-## 🧾 Project Overview
+## Live Links & Architecture Repo
 
-RepoSphere is designed to provide an interactive experience similar to GitHub, where users can explore their repositories, create new ones, raise issues, and manage profiles — all with a smooth UI and real backend integration.
+- **Live Web App (Vercel):** [https://vcs-frontend-five.vercel.app](https://vcs-frontend-five.vercel.app)
+- **Live Backend API (Azure Container Apps):** [https://ca-reposphere-api.yellowbeach-06877e84.eastasia.azurecontainerapps.io](https://ca-reposphere-api.yellowbeach-06877e84.eastasia.azurecontainerapps.io)
+- **Backend & CLI Repository:** [DISHA7-debug/VCS-Backend](https://github.com/DISHA7-debug/VCS-Backend)
 
-Users can:
-- Create an account and login securely  
-- Access a dashboard that shows their repositories  
-- Create repositories with name, description, visibility  
-- View repository details pages  
-- Browse issues, filter them and create new issues  
-- View their profile details and logout safely  
-
-RepoSphere is ideal for demonstrating **full stack development workflow** with real deployment experience (Frontend + Backend + Database).
-
-## 📚 Architecture & Planning Docs
-
-The full specification, threat model, architecture diagrams, and phased implementation plan live in [`VCS-Backend/docs/`](https://github.com/DISHA7-debug/VCS-Backend/tree/main/docs).
-
-- **Local dev setup (API + web):** [`docs/dev-setup.md`](./docs/dev-setup.md)
-- **Node.js:** Pinned to `26.14.0` (see `.nvmrc` and `package.json` `engines`).
+> **Demo Walkthrough:** *Slot reserved for 2–3 minute recorded UI + CLI walkthrough.*
 
 ---
 
-## ✨ Features (Frontend)
+## Client & Auth Architecture
 
-### ✅ Authentication
-- Signup (create new account)
-- Login (existing account)
-- Token stored in `localStorage`
-- Protected routes (user is redirected to login if not authenticated)
-
-### ✅ Dashboard
-- Lists repositories of the logged-in user
-- Select repo from sidebar list
-- Modern workspace-style UI
-
-### ✅ Repository Management
-- Create repositories (Public / Private)
-- View repository details using dynamic route (`/repo/:id`)
-
-### ✅ Issue Management
-- View all issues available
-- Create new issue in modal
-- Tabs for filtering:
-  - Assigned to me
-  - Created by me
-  - Mentioned
-  - Recent Activity
-- Search issues by title
-
-### ✅ Profile Page
-- Displays user profile details via backend API
-- Logout functionality clears token + user session
+```mermaid
+flowchart LR
+  UI[React 19 Pages + TanStack Query] --> Client[Single Axios Client]
+  Client -->|Authorization: Bearer in-memory JWT| API["/api/v1 (Vercel Rewrite or localhost:3002)"]
+  Client -->|rs_session hint present + Web Lock single-flight| Refresh["POST /api/v1/auth/refresh (HttpOnly Cookie)"]
+  UI -->|Lazy dynamic Socket.IO + JWT| RT[Real-Time Notifications]
+  UI -->|Direct Presigned / SAS GET| Blob[(Object Storage)]
+```
 
 ---
 
-## 🛠️ Tech Stack (Frontend)
+## Key Frontend Engineering & Security Controls
 
-- **React (Vite)**
-- **React Router DOM**
-- **Axios + Fetch API**
-- **Custom CSS Styling**
-- **AWS Amplify Deployment**
-
----
-
-## 🔗 Backend APIs Used (Frontend → Backend)
-
-### 🔐 Authentication APIs
-- `POST /signup` → Create new account  
-- `POST /login` → Login and receive token  
-
-### 👤 User APIs
-- `GET /userProfile/:id` → Fetch user profile details  
-
-### 📦 Repository APIs
-- `POST /repo/create` → Create repository  
-- `GET /repo/user/:userId` → Get all repositories created by the logged-in user  
-- `GET /repo/:id` → Get repository details by ID  
-- `GET /repo/all` → Get all repositories (used in Issues page)  
-
-### 🐞 Issue APIs
-- `GET /issue/all` → Fetch all issues  
-- `POST /issue/create` → Create issue  
+- **In-Memory Session Security:** Access tokens live strictly in React context memory (`localStorage` and `sessionStorage` are never used for tokens). Cross-tab silent refresh coordinates with Web Locks (`navigator.locks`) + BroadcastChannel and only fires on startup when the non-secret `rs_session` cookie hint is present.
+- **Zero-XSS Content Rendering:**
+  - Code viewer renders syntax highlighting strictly via React elements (`prism-react-renderer`) with **no `dangerouslySetInnerHTML`**.
+  - Repository `README.md` renders through `marked` + `dompurify` with raw HTML, `javascript:`, `data:` URLs, and third-party embedded images blocked, plus `rel="noopener noreferrer"` on external links.
+- **Performance & Bundle Budget Guardrail (`npm run check:prod-bundle`):**
+  - Heavy code viewer (`HighlightedCodeTable`), diff viewer (`DiffViewer`), Markdown renderer (`MarkdownReadme`), pull requests, collaborators, and `/styleguide` (dev-only) are split or excluded cleanly.
+  - fonts are self-hosted via `@fontsource` (Inter 400/600, JetBrains Mono 400) with zero third-party font requests.
+  - Strict CI Content-Security-Policy (`vercel.json`): `default-src 'self'; script-src 'self'; font-src 'self'; frame-ancestors 'none'; object-src 'none'`.
+- **Accessible Design System:** Dark-first palette with mirrored light theme, WCAG AA verified contrast tests (`wcagContrast.test.ts`), keyboard-accessible Command Palette (`Ctrl+K`), responsive layouts verified at `1280px` and `375px`, and React `ErrorBoundary` + optional Sentry envelope reporting.
 
 ---
 
-## ⚙️ Installation + Setup + Run (Local Development)
+## Features & Routes
 
+- **Public:** `/` (Landing), `/explore` (cursor-paginated public repositories), `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`, `404` catch-all (also shown for inaccessible private resources)
+- **Workspace (Authenticated / Hybrid):**
+  - Dashboard (`/`) with real commit activity heatmap, open-issue counts, and storage quota bar
+  - Create Repo (`/new`) & Repository Details (`/:owner/:name`) with collapsible file tree, Commit list/detail, Compare diff with truncation notices, Issues (`create`, `labels`, `comments`, `close/reopen`, `delete`), fast-forward Pull Requests, Stars, and Collaborators
+  - User Profile (`/:username`) with followers/following counters, Follow toggle, repos, and contribution heatmap
+  - Settings (`/settings`) with Profile (`https` avatar URL validation), active Sessions & logout-everywhere, PAT management (one-time secret display cleared on close/navigation), and Theme switcher
+
+---
+
+## Measured Test, Coverage & Bundle Output
+
+- **Unit & Integration Tests (`npm run test:coverage`):** **16 Vitest files / 53 tests passing** (`70.71%` statements, `72.29%` lines) covering auth race conditions, XSS inert rendering, WCAG AA contrast, Command Palette, Pull Requests, Comments, Stars/Follows, Notifications, and ErrorBoundary.
+- **Playwright Verification (`npm run test:e2e` + CI `Playwright Full-Flow E2E`):** Verifies built-preview theme persistence, keyboard drawer navigation, zero horizontal overflow at `375px`, and full-stack user registration (Mailpit), login, repo creation, CLI push, and commit viewing against the real Express backend.
+- **Production Bundle (`npm run check:prod-bundle`):** **49 files**, **3 self-hosted font files**, **723.0 kB total JS** (budget `750 kB`), **37.9 kB total CSS** (budget `60 kB`), **0 styleguide references**, **0 production vulnerabilities**.
+
+---
+
+## Quickstart (< 5 Commands)
+
+Requires **Node.js `26.x`** (`.nvmrc`) and a running [`VCS-Backend`](https://github.com/DISHA7-debug/VCS-Backend) API on `http://localhost:3002`.
 
 ```bash
-# Clone the repository
-git clone https://github.com/DISHA7-debug/VCS-Frontend.git
-
-# Go inside the folder
-cd VCS-Frontend
-
-# Install dependencies
+git clone https://github.com/DISHA7-debug/VCS-Frontend.git && cd VCS-Frontend
+cp .env.example .env
 npm install
-
-# Start development server
-npm run dev
-
-The backend URL is stored inside:
-
-📌 src/config.js
-
-export const API_URL = "https://vcs-backend-ynkn.onrender.com";
-
-src/
-│── components/
-│   ├── auth/                 # Login & Signup pages
-│   │   ├── Login.jsx
-│   │   ├── Signup.jsx
-│   │   └── auth.css
-│   │
-│   ├── dashboard/            # Dashboard UI
-│   │   ├── Dashboard.jsx
-│   │   └── dashboard.css
-│   │
-│   ├── repo/                 # Repository pages
-│   │   ├── CreateRepo.jsx
-│   │   ├── RepoDetails.jsx
-│   │   └── createRepo.css
-│   │
-│   ├── issue/                # Issues management UI
-│   │   ├── Issue.jsx
-│   │   └── issue.css
-│   │
-│   ├── user/                 # Profile page
-│   │   ├── Profile.jsx
-│   │   ├── HeatMap.jsx
-│   │   └── profile.css
-│   │
-│   └── Navbar.jsx            # Shared Navbar component
-│
-│── assets/                   # Logos / icons / images
-│── authContext.js            # Global auth state manager
-│── Routes.jsx                # App routing + protection logic
-│── config.js                 # Backend base URL
-│── main.jsx                  # Entry point
-│── App.jsx                   # App wrapper (if present)
-
+npm run dev            # opens Vite dev server at http://localhost:5173
 ```
----
 
-## 📄 License
+Run checks locally:
 
-Licensed under the [MIT License](./LICENSE).
-
----
-
-## 👩‍💻 Author
-
-**Disha Chopra**  
-Frontend Developer | React Developer  
-🔗 GitHub: https://github.com/DISHA7-debug  
+```bash
+npm run lint && npm run format:check && npm run typecheck && npm run test:coverage && npm run build && npm run check:prod-bundle
+```
 
 ---
+
+## License
+
+MIT — see [`LICENSE`](./LICENSE).

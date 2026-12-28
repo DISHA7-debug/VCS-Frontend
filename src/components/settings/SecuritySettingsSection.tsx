@@ -155,6 +155,7 @@ export const SecuritySettingsSection: React.FC = () => {
           />
         ) : sessions.length === 0 ? (
           <EmptyState
+            illustration="no-tokens"
             title="No active refresh sessions"
             description="Sign in again on any device to establish an active refresh session."
           />

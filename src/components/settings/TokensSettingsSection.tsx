@@ -272,6 +272,7 @@ export const TokensSettingsSection: React.FC = () => {
           />
         ) : tokens.length === 0 ? (
           <EmptyState
+            illustration="no-tokens"
             title="No personal access tokens yet"
             description="Generate a token above to authenticate CLI pushes and pulls."
           />

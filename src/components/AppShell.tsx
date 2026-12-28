@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import brandLogo from "../assets/brand-logo.svg";
 import { useAuth } from "../hooks/useAuth";
 import { useAppTheme } from "../hooks/useTheme";
-import { Badge, Button, Modal } from "./ui/Primitives";
+import { CommandPalette, type RecentPaletteItem } from "./CommandPalette";
+import { Button } from "./ui/Primitives";
 import Navbar from "./Navbar";
 import "./appShell.css";
 
@@ -23,10 +24,21 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [recentItems, setRecentItems] = useState<RecentPaletteItem[]>([]);
 
   const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
   const mobileDrawerRef = useRef<HTMLElement | null>(null);
+  const searchTriggerRef = useRef<HTMLButtonElement | null>(null);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const handleClosePalette = useCallback(() => {
+    setSearchOpen(false);
+    searchTriggerRef.current?.focus();
+  }, []);
+
+  const handleRecordRecent = useCallback((item: RecentPaletteItem) => {
+    setRecentItems((prev) => [item, ...prev.filter((p) => p.id !== item.id)].slice(0, 4));
+  }, []);
 
   const profilePath = user?.username ? `/${user.username}` : "/profile";
 
@@ -175,10 +187,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </Link>
 
             <button
+              ref={searchTriggerRef}
               type="button"
               className="rs-search-trigger"
               onClick={() => setSearchOpen(true)}
-              aria-label="Open command search (Ctrl+K)"
+              aria-label="Open command palette (Ctrl+K)"
             >
               <span className="rs-search-placeholder">Search repositories...</span>
               <kbd className="rs-kbd">Ctrl+K</kbd>
@@ -263,6 +276,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <NavLink to={profilePath} className={linkClass} onClick={closeMobile}>
               Profile
             </NavLink>
+            <Button
+              onClick={() => {
+                closeMobile();
+                setSearchOpen(true);
+              }}
+              style={{ marginTop: 4, width: "100%" }}
+            >
+              Command palette (Ctrl+K)
+            </Button>
             {user ? (
               <Button onClick={handleLogout} style={{ marginTop: 8, width: "100%" }}>
                 Sign out
@@ -276,38 +298,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </div>
       </div>
 
-      <Modal
-        open={searchOpen}
-        title="Command search coming in PR 3E"
-        onClose={() => setSearchOpen(false)}
-        footer={
-          <Button variant="primary" onClick={() => setSearchOpen(false)}>
-            Close
-          </Button>
-        }
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Badge variant="info">Preview</Badge>
-          <span style={{ fontSize: 13, color: "var(--rs-text-muted)" }}>
-            Full repository and quick-action search (Ctrl/Cmd+K) arrives in PR 3E.
-          </span>
-        </div>
-        <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
-          {navItems.map((item) => (
-            <Link
-              key={`jump-${item.to}`}
-              to={item.to}
-              className="rs-side-link"
-              onClick={() => setSearchOpen(false)}
-            >
-              <span className="rs-side-glyph" aria-hidden="true">
-                {item.shortLabel}
-              </span>
-              <span>Go to {item.label}</span>
-            </Link>
-          ))}
-        </div>
-      </Modal>
+      {searchOpen ? (
+        <CommandPalette
+          onClose={handleClosePalette}
+          recentItems={recentItems}
+          onRecordRecent={handleRecordRecent}
+        />
+      ) : null}
     </div>
   );
 };

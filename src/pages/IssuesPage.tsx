@@ -299,6 +299,7 @@ const IssuesPage: React.FC = () => {
           </Card>
         ) : isNotFound ? (
           <EmptyState
+            illustration="not-found"
             title="Repository not found"
             description="This repository does not exist or is not visible to your account."
           />
@@ -310,6 +311,7 @@ const IssuesPage: React.FC = () => {
           />
         ) : filteredIssues.length === 0 ? (
           <EmptyState
+            illustration="no-issues"
             title="No issues found"
             description="There are no issues matching the current filter."
           />

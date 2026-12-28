@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import HeatMap from "@uiw/react-heat-map";
 import { useAppTheme } from "../../hooks/useTheme";
+import { EmptyIllustration } from "../ui/EmptyIllustrations";
 import type { ActivityDayDto } from "../../types/api";
 
 interface ContributionHeatmapProps {
@@ -124,6 +125,28 @@ export const ContributionHeatmap: React.FC<ContributionHeatmapProps> = ({
         ))}
         <span>More</span>
       </div>
+
+      {totalCommits === 0 ? (
+        <div
+          style={{
+            marginTop: 12,
+            paddingTop: 12,
+            borderTop: "1px solid var(--rs-border)",
+            display: "flex",
+            alignItems: "center",
+            gap: 14,
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ width: 92, flexShrink: 0 }}>
+            <EmptyIllustration kind="no-activity" />
+          </div>
+          <p style={{ margin: 0, fontSize: 13, color: "var(--rs-text-muted)" }}>
+            No commits recorded in this UTC window yet. Push from the RepoSphere CLI to
+            light up the graph.
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 };

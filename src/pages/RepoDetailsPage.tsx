@@ -3,7 +3,12 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { AdaptiveShell } from "../components/AppShell";
 import { FileTreeSidebar } from "../components/repo/FileTreeSidebar";
 import { Badge, Button, Card, Input, Select } from "../components/ui/Primitives";
-import { EmptyState, ErrorState, SkeletonList } from "../components/ui/StateViews";
+import {
+  EmptyState,
+  ErrorState,
+  NotFoundState,
+  SkeletonList,
+} from "../components/ui/StateViews";
 
 const CodeViewer = React.lazy(() =>
   import("../components/repo/CodeViewer").then((m) => ({ default: m.CodeViewer }))
@@ -280,13 +285,26 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
             <SkeletonList rows={4} label="Loading repository details" />
           </Card>
         ) : isNotFound ? (
-          <EmptyState
+          <NotFoundState
+            code="404"
             title="Repository not found"
             description="This repository does not exist or is not visible to your account."
             action={
-              <Link to="/" className="rs-btn rs-btn-primary">
-                Return to dashboard
-              </Link>
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  justifyContent: "center",
+                  gap: 10,
+                }}
+              >
+                <Link to="/" className="rs-btn rs-btn-primary">
+                  Home
+                </Link>
+                <Link to="/explore" className="rs-btn">
+                  Explore
+                </Link>
+              </div>
             }
           />
         ) : repoApiErr ? (
@@ -396,6 +414,7 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
               ) : !hasBranches ? (
                 <Card>
                   <EmptyState
+                    illustration="empty-repo"
                     title="Empty repository"
                     description={`No branches have been pushed yet. Push commits using the RepoSphere CLI to populate ${activeBranch}.`}
                   />
@@ -596,6 +615,7 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
                         ) : null
                       ) : (
                         <EmptyState
+                          illustration="empty-repo"
                           title="Select a file to inspect"
                           description="Choose any file in the explorer tree on the left to inspect syntax-highlighted contents or download binary artifacts."
                         />
@@ -856,6 +876,7 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
 
             {activeTab === "pulls" ? (
               <EmptyState
+                illustration="empty-repo"
                 title="Pull Requests coming soon"
                 description="Branch comparison and pull request reviews will be enabled in a future release."
               />

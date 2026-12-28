@@ -1,4 +1,5 @@
 import React from "react";
+import { EmptyIllustration, type EmptyIllustrationKind } from "./EmptyIllustrations";
 import { Button, Card } from "./Primitives";
 
 export const SkeletonLine: React.FC<{
@@ -66,8 +67,10 @@ export const EmptyState: React.FC<{
   title: string;
   description?: string;
   action?: React.ReactNode;
-}> = ({ title, description, action }) => (
+  illustration?: EmptyIllustrationKind;
+}> = ({ title, description, action, illustration }) => (
   <Card style={{ textAlign: "center", padding: 28 }}>
+    {illustration ? <EmptyIllustration kind={illustration} /> : null}
     <p style={{ margin: "0 0 6px", fontWeight: 700 }}>{title}</p>
     {description ? (
       <p style={{ margin: "0 0 14px", color: "var(--rs-text-muted)", fontSize: 14 }}>
@@ -79,17 +82,34 @@ export const EmptyState: React.FC<{
 );
 
 export const NotFoundState: React.FC<{
+  code?: string;
   title?: string;
   description?: string;
   action?: React.ReactNode;
 }> = ({
+  code,
   title = "Page not found",
   description = "The resource you requested does not exist or you do not have permission to view it.",
   action,
 }) => (
-  <Card style={{ textAlign: "center", padding: 32 }}>
+  <Card style={{ textAlign: "center", padding: 36 }}>
+    <EmptyIllustration kind="not-found" />
+    {code ? (
+      <div
+        className="rs-mono"
+        style={{
+          fontSize: 44,
+          fontWeight: 700,
+          lineHeight: 1,
+          marginBottom: 10,
+          color: "var(--rs-accent-inline)",
+        }}
+      >
+        {code}
+      </div>
+    ) : null}
     <p style={{ margin: "0 0 8px", fontSize: 18, fontWeight: 700 }}>{title}</p>
-    <p style={{ margin: "0 0 16px", color: "var(--rs-text-muted)", fontSize: 14 }}>
+    <p style={{ margin: "0 0 18px", color: "var(--rs-text-muted)", fontSize: 14 }}>
       {description}
     </p>
     {action ?? null}

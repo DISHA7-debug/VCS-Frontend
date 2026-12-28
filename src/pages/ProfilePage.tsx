@@ -3,7 +3,12 @@ import { Link, useParams } from "react-router-dom";
 import { AdaptiveShell } from "../components/AppShell";
 import { Avatar } from "../components/ui/Avatar";
 import { Badge, Card } from "../components/ui/Primitives";
-import { EmptyState, ErrorState, SkeletonList } from "../components/ui/StateViews";
+import {
+  EmptyState,
+  ErrorState,
+  NotFoundState,
+  SkeletonList,
+} from "../components/ui/StateViews";
 import { ContributionHeatmap } from "../components/user/ContributionHeatmap";
 import {
   usePublicUserQuery,
@@ -50,11 +55,36 @@ const ProfilePage: React.FC = () => {
             <SkeletonList rows={4} label="Loading profile" />
           </Card>
         ) : userQuery.isError ? (
-          <ErrorState
-            title="Profile unavailable"
-            message={toApiClientError(userQuery.error).message}
-            onRetry={() => void userQuery.refetch()}
-          />
+          toApiClientError(userQuery.error).status === 404 ? (
+            <NotFoundState
+              code="404"
+              title="Profile not found"
+              description="This account does not exist or is not visible."
+              action={
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    justifyContent: "center",
+                    gap: 10,
+                  }}
+                >
+                  <Link to="/" className="rs-btn rs-btn-primary">
+                    Home
+                  </Link>
+                  <Link to="/explore" className="rs-btn">
+                    Explore
+                  </Link>
+                </div>
+              }
+            />
+          ) : (
+            <ErrorState
+              title="Profile unavailable"
+              message={toApiClientError(userQuery.error).message}
+              onRetry={() => void userQuery.refetch()}
+            />
+          )
         ) : profile ? (
           <div className="rs-profile-grid">
             <aside className="rs-card" aria-label="User summary">
@@ -158,6 +188,7 @@ const ProfilePage: React.FC = () => {
                   />
                 ) : repos.length === 0 ? (
                   <EmptyState
+                    illustration="no-repos"
                     title="No visible repositories"
                     description="No public repositories have been created yet."
                   />

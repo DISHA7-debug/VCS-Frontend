@@ -107,6 +107,7 @@ export const ExplorePage: React.FC = () => {
           />
         ) : repos.length === 0 ? (
           <EmptyState
+            illustration={submittedSearch ? "no-search" : "no-repos"}
             title={
               submittedSearch ? "No matching repositories" : "No public repositories yet"
             }

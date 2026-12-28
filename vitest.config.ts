@@ -7,11 +7,6 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     css: true,
-    server: {
-      deps: {
-        inline: ["@primer/react"],
-      },
-    },
     setupFiles: ["./src/test/setup.ts"],
     coverage: {
       provider: "v8",

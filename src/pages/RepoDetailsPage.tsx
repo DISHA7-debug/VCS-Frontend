@@ -131,7 +131,7 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
   const branches = branchesQuery.data?.items ?? [];
   const activeBranch =
     selectedBranch ?? branches[0]?.name ?? repo?.defaultBranch ?? "main";
-  const hasBranches = branches.length > 0;
+  const hasBranches = branches.length > 0 || Boolean(repo?.pushedAt);
 
   const treeQuery = useRepoTreeQuery(
     owner,
@@ -191,10 +191,10 @@ const RepoDetailsPage: React.FC<RepoDetailsPageProps> = ({ initialTab = "code" }
   );
 
   useEffect(() => {
-    if (activeTab === "code" && rootReadmeEntry) {
+    if (activeTab === "code" && owner && name) {
       void import("../components/repo/MarkdownReadme");
     }
-  }, [activeTab, rootReadmeEntry]);
+  }, [activeTab, name, owner]);
 
   useEffect(() => {
     if (selectedFilePath) {

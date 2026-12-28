@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getInMemoryAccessToken } from "../lib/apiClient";
-import { API_BASE_URL } from "../lib/env";
+import { REALTIME_BASE_URL } from "../lib/env";
 import { useAuth } from "./useAuth";
 
 /**
@@ -17,7 +17,7 @@ export function useRealtimeNotifications(): void {
     if (import.meta.env.MODE === "test") return;
 
     const token = getInMemoryAccessToken();
-    if (!token) return;
+    if (!token || !REALTIME_BASE_URL) return;
 
     let disposed = false;
     let disconnectFn: (() => void) | null = null;
@@ -25,8 +25,7 @@ export function useRealtimeNotifications(): void {
     void import("socket.io-client")
       .then(({ io }) => {
         if (disposed) return;
-        const origin = API_BASE_URL || window.location.origin;
-        const socket = io(origin, {
+        const socket = io(REALTIME_BASE_URL, {
           auth: { token },
           withCredentials: true,
           reconnectionAttempts: 3,

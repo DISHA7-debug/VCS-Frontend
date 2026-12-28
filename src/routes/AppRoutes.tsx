@@ -12,6 +12,9 @@ const IssuesPage = React.lazy(() => import("../pages/IssuesPage"));
 const LandingPage = React.lazy(() =>
   import("../pages/LandingPage").then((m) => ({ default: m.LandingPage }))
 );
+const NotFoundPage = React.lazy(() =>
+  import("../pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage }))
+);
 const ProfilePage = React.lazy(() => import("../pages/ProfilePage"));
 const RepoDetailsPage = React.lazy(() => import("../pages/RepoDetailsPage"));
 const SettingsPage = React.lazy(() =>
@@ -122,6 +125,7 @@ export const AppRoutes: React.FC = () => {
         />
         <Route path="/:owner/:name" element={<RepoDetailsPage />} />
         <Route path="/:username" element={<ProfilePage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Suspense>
   );

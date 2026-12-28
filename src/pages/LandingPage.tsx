@@ -258,6 +258,7 @@ export const LandingPage: React.FC = () => {
               />
             ) : publicRepos.length === 0 ? (
               <EmptyState
+                illustration="no-repos"
                 title="No public repositories yet"
                 description="Run the seed job locally or sign up to publish your first public repository."
                 action={

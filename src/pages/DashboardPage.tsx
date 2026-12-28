@@ -164,6 +164,7 @@ const DashboardPage: React.FC = () => {
             />
           ) : filteredUserRepos.length === 0 ? (
             <EmptyState
+              illustration={userRepos.length === 0 ? "no-repos" : "no-search"}
               title={
                 userRepos.length === 0
                   ? "No repositories yet"
@@ -352,6 +353,7 @@ const DashboardPage: React.FC = () => {
             />
           ) : publicRepos.length === 0 ? (
             <EmptyState
+              illustration="no-search"
               title="No public repositories found"
               description="Try another search query or check Explore."
             />

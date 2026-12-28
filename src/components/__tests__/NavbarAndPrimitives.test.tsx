@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Navbar from "../Navbar";
@@ -9,6 +10,7 @@ import { NotFoundState, SkeletonCard } from "../ui/StateViews";
 import { AuthContext } from "../../context/authContextValue";
 import { ThemeContext } from "../../context/themeContextValue";
 import { ToastProvider } from "../../context/ToastContext";
+import { createQueryClient } from "../../lib/queryClient";
 
 function renderWithShell(
   ui: React.ReactElement,
@@ -19,36 +21,38 @@ function renderWithShell(
   const logout = vi.fn().mockResolvedValue(undefined);
 
   render(
-    <MemoryRouter initialEntries={["/"]}>
-      <ThemeContext.Provider value={{ theme, setTheme: vi.fn(), toggleTheme }}>
-        <ToastProvider>
-          <AuthContext.Provider
-            value={{
-              user: anonymous
-                ? null
-                : {
-                    id: "u1",
-                    username: "alice",
-                    email: "alice@example.com",
-                    emailVerified: true,
-                    role: "user",
-                    avatarUrl: undefined,
-                    bio: "",
-                    createdAt: "2026-01-01T00:00:00.000Z",
-                  },
-              status: anonymous ? "unauthenticated" : "authenticated",
-              login: vi.fn(),
-              register: vi.fn(),
-              logout,
-              logoutAll: vi.fn(),
-              refreshUser: vi.fn(),
-            }}
-          >
-            {ui}
-          </AuthContext.Provider>
-        </ToastProvider>
-      </ThemeContext.Provider>
-    </MemoryRouter>
+    <QueryClientProvider client={createQueryClient()}>
+      <MemoryRouter initialEntries={["/"]}>
+        <ThemeContext.Provider value={{ theme, setTheme: vi.fn(), toggleTheme }}>
+          <ToastProvider>
+            <AuthContext.Provider
+              value={{
+                user: anonymous
+                  ? null
+                  : {
+                      id: "u1",
+                      username: "alice",
+                      email: "alice@example.com",
+                      emailVerified: true,
+                      role: "user",
+                      avatarUrl: undefined,
+                      bio: "",
+                      createdAt: "2026-01-01T00:00:00.000Z",
+                    },
+                status: anonymous ? "unauthenticated" : "authenticated",
+                login: vi.fn(),
+                register: vi.fn(),
+                logout,
+                logoutAll: vi.fn(),
+                refreshUser: vi.fn(),
+              }}
+            >
+              {ui}
+            </AuthContext.Provider>
+          </ToastProvider>
+        </ThemeContext.Provider>
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 
   return { toggleTheme, logout };
@@ -150,12 +154,10 @@ describe("Navbar, AppShell, BrandLockup, and shared UI primitives", () => {
       "Settings"
     );
 
-    // Ctrl+K search trigger opens an honest accessible dialog instead of acting as a dead control
-    const searchBtn = screen.getByRole("button", { name: /open command search/i });
+    // Ctrl+K search trigger opens the accessible Command Palette
+    const searchBtn = screen.getByRole("button", { name: /open command palette/i });
     fireEvent.click(searchBtn);
-    expect(
-      screen.getByRole("dialog", { name: /command search coming in pr 3e/i })
-    ).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: /command palette/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close dialog" })).toHaveAccessibleName(
       "Close dialog"
     );

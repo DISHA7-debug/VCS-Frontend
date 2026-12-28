@@ -166,6 +166,7 @@ export const StyleguidePage: React.FC = () => {
       <div style={{ display: "grid", gap: 12 }}>
         <SkeletonCard rows={2} label="Styleguide skeleton" />
         <EmptyState
+          illustration="no-repos"
           title="No repositories yet"
           description="Initialize a local repository or push over CLI to see objects here."
           action={<Button variant="primary">New repository</Button>}
@@ -175,7 +176,7 @@ export const StyleguidePage: React.FC = () => {
           message="Could not reach object storage."
           onRetry={() => toast.info("Retry clicked")}
         />
-        <NotFoundState title="404 • Repository not found" />
+        <NotFoundState code="404" title="Repository not found" />
       </div>
     </section>
   );

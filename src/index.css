@@ -17,14 +17,14 @@ body {
   width: 100%;
   min-height: 100vh;
   background-color: var(--rs-bg-canvas);
-  background-image: radial-gradient(
-      640px 380px at 92% 0%,
-      var(--rs-corner-glow),
-      transparent 70%
-    ),
+  background-image:
+    radial-gradient(640px 380px at 92% 0%, var(--rs-corner-glow), transparent 70%),
     linear-gradient(to right, var(--rs-grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--rs-grid-line) 1px, transparent 1px);
-  background-size: auto, 48px 48px, 48px 48px;
+  background-size:
+    auto,
+    48px 48px,
+    48px 48px;
   background-attachment: fixed;
   color: var(--rs-text-primary);
   font-family: var(--rs-font-sans);
@@ -72,6 +72,11 @@ a:hover {
   text-decoration: underline;
 }
 
+.rs-inline-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .rs-page {
   width: 100%;
   max-width: 1200px;
@@ -104,8 +109,10 @@ a:hover {
   border: 1px solid var(--rs-border);
   background: var(--rs-bg-elevated);
   color: var(--rs-text-primary);
-  transition: background-color var(--rs-transition-fast),
-    border-color var(--rs-transition-fast), color var(--rs-transition-fast);
+  transition:
+    background-color var(--rs-transition-fast),
+    border-color var(--rs-transition-fast),
+    color var(--rs-transition-fast);
 }
 
 .rs-btn:hover:not(:disabled) {

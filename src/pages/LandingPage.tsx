@@ -131,6 +131,7 @@ export const LandingPage: React.FC = () => {
                       href={CLI_SOURCE_INSTALL_DOCS_URL}
                       target="_blank"
                       rel="noopener noreferrer"
+                      className="rs-inline-link"
                     >
                       Install from source
                     </a>

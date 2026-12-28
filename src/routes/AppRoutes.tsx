@@ -2,6 +2,7 @@ import React, { Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "../components/auth/ProtectedRoute";
 import { useAuth } from "../hooks/useAuth";
+import { LandingPage } from "../pages/LandingPage";
 
 const CreateRepoPage = React.lazy(() => import("../pages/CreateRepoPage"));
 const DashboardPage = React.lazy(() => import("../pages/DashboardPage"));
@@ -9,9 +10,6 @@ const ExplorePage = React.lazy(() =>
   import("../pages/ExplorePage").then((m) => ({ default: m.ExplorePage }))
 );
 const IssuesPage = React.lazy(() => import("../pages/IssuesPage"));
-const LandingPage = React.lazy(() =>
-  import("../pages/LandingPage").then((m) => ({ default: m.LandingPage }))
-);
 const NotFoundPage = React.lazy(() =>
   import("../pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage }))
 );
